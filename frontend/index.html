@@ -3,40 +3,106 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DemandLens — See demand before you spend</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>DemandLens — Demand Intelligence Dashboard</title>
+  <meta name="description" content="See demand before you spend — DemandLens scores product demand with evidence." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
 </head>
 <body>
-  <header class="nav">
-    <div class="brand">🦉 Demand<span>Lens</span></div>
-    <div class="tag">See demand before you spend</div>
-  </header>
-
-  <main class="wrap">
-    <section class="hero">
-      <h1>Check a product's demand <em>before</em> you spend</h1>
-      <p>Enter a product or niche. DemandLens scores real market demand and gives a GO / WATCH / AVOID verdict with evidence.</p>
-
-      <form id="form" class="search">
-        <input id="q" type="text" placeholder="e.g. ergonomic office chair" autocomplete="off" required />
-        <button type="submit" id="go">Analyze</button>
-      </form>
-      <div class="examples">
-        Try:
-        <button class="chip" data-q="ergonomic office chair">ergonomic office chair</button>
-        <button class="chip" data-q="mini portable blender">mini portable blender</button>
-        <button class="chip" data-q="fidget spinner">fidget spinner</button>
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <span class="brand-mark">🦉</span>
+        <span class="brand-name">Demand<b>Lens</b></span>
       </div>
-    </section>
 
-    <section id="result" class="result hidden" aria-live="polite"></section>
-    <p id="status" class="status"></p>
-  </main>
+      <nav class="nav">
+        <div class="nav-group">Services</div>
+        <a class="nav-item active" data-view="demand" href="#demand">
+          <span class="ic">◎</span> Demand Research
+        </a>
+        <a class="nav-item" data-view="audit" href="#audit">
+          <span class="ic">▣</span> Store Audit <span class="soon">soon</span>
+        </a>
+        <a class="nav-item" data-view="trending" href="#trending">
+          <span class="ic">△</span> Trending <span class="soon">soon</span>
+        </a>
+        <a class="nav-item" data-view="sourcing" href="#sourcing">
+          <span class="ic">⇄</span> Sourcing <span class="soon">soon</span>
+        </a>
+        <a class="nav-item" data-view="improve" href="#improve">
+          <span class="ic">✦</span> Product Improvement <span class="soon">soon</span>
+        </a>
+      </nav>
 
-  <footer class="foot">
-    DemandLens · Module 1 — Demand Radar (MVP) · FYP BSSE-FYP-F26-001 · Superior University, Lahore
-  </footer>
+      <div class="side-foot">
+        <div class="side-card">
+          <div class="sc-title">Module 1 — Demand Radar</div>
+          <div class="sc-sub">MVP · live</div>
+        </div>
+        <div class="fyp">FYP · BSSE-FYP-F26-001<br/>Superior University, Lahore</div>
+      </div>
+    </aside>
 
-  <script src="app.js"></script>
+    <!-- Main -->
+    <div class="main">
+      <header class="topbar">
+        <button class="hamburger" id="hamburger" aria-label="Menu">☰</button>
+        <div class="tb-titles">
+          <h1>Demand Research</h1>
+          <p>Check a product's demand <em>before</em> you spend.</p>
+        </div>
+        <div class="tb-status" id="apiStatus"><span class="dot"></span> API</div>
+      </header>
+
+      <main class="content">
+        <!-- Search -->
+        <section class="search-card">
+          <form id="form" class="search">
+            <span class="search-ic">⌕</span>
+            <input id="q" type="text" placeholder="Enter a product or niche — e.g. ergonomic office chair" autocomplete="off" required />
+            <button type="submit" id="go">Analyze</button>
+          </form>
+          <div class="examples">
+            <span>Try:</span>
+            <button class="chip" data-q="ergonomic office chair">ergonomic office chair</button>
+            <button class="chip" data-q="mini portable blender">mini portable blender</button>
+            <button class="chip" data-q="fidget spinner">fidget spinner</button>
+            <button class="chip" data-q="LED strip lights">LED strip lights</button>
+          </div>
+        </section>
+
+        <!-- Empty state -->
+        <section id="empty" class="empty">
+          <div class="empty-badge">◎</div>
+          <h2>No product analyzed yet</h2>
+          <p>Type a product or niche above and hit <b>Analyze</b> to get a demand verdict with evidence.</p>
+        </section>
+
+        <!-- Loading skeleton -->
+        <section id="loading" class="report hidden">
+          <div class="sk sk-banner"></div>
+          <div class="kpis">
+            <div class="sk sk-kpi"></div><div class="sk sk-kpi"></div>
+            <div class="sk sk-kpi"></div><div class="sk sk-kpi"></div>
+          </div>
+          <div class="sk sk-chart"></div>
+        </section>
+
+        <!-- Report -->
+        <section id="report" class="report hidden"></section>
+
+        <p id="error" class="error hidden"></p>
+      </main>
+
+      <footer class="foot">DemandLens · an AI-powered store &amp; demand intelligence platform · © 2026</footer>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="assets/js/app.js"></script>
 </body>
 </html>
