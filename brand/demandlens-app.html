@@ -1,0 +1,222 @@
+<title>DemandLens</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&family=Manrope:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#FAF8F3; --surface:#FFFFFF; --surface2:#F4F1EA; --ink:#17233A; --muted:#64748B;
+  --teal:#0D9488; --teal-dark:#0B7C72; --teal-soft:#E1F5EE; --teal-ink:#0F6E56;
+  --border:#EAE5DA; --amber:#BA7517; --amber-soft:#FAEEDA; --danger:#A32D2D;
+  --shadow:0 1px 2px rgba(23,35,58,.04),0 4px 16px rgba(23,35,58,.05);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0E1626; --surface:#16223A; --surface2:#1D2C48; --ink:#E8EDF5; --muted:#93A2BC;
+  --teal:#2DD4BF; --teal-dark:#5DCAA5; --teal-soft:#14342E; --teal-ink:#9FE1CB;
+  --border:#26374F; --amber:#EF9F27; --amber-soft:#2A2110; --danger:#F09595;
+  --shadow:0 1px 2px rgba(0,0,0,.2),0 4px 16px rgba(0,0,0,.28);
+}}
+:root[data-theme="dark"]{
+  --bg:#0E1626; --surface:#16223A; --surface2:#1D2C48; --ink:#E8EDF5; --muted:#93A2BC;
+  --teal:#2DD4BF; --teal-dark:#5DCAA5; --teal-soft:#14342E; --teal-ink:#9FE1CB;
+  --border:#26374F; --amber:#EF9F27; --amber-soft:#2A2110; --danger:#F09595;
+  --shadow:0 1px 2px rgba(0,0,0,.2),0 4px 16px rgba(0,0,0,.28);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Manrope',system-ui,sans-serif;line-height:1.6}
+h1,h2,h3{font-family:'Sora',system-ui,sans-serif;font-weight:600;line-height:1.2;margin:0}
+a{color:inherit}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+.navrow{display:flex;align-items:center;gap:8px;height:60px}
+.brand{display:flex;align-items:center;gap:9px;font-family:'Sora';font-weight:600;font-size:19px;cursor:pointer}
+.brand b{color:var(--teal);font-weight:600}
+.navlinks{margin-left:auto;display:flex;gap:4px}
+.navlinks button{font-family:'Manrope';font-size:14px;color:var(--muted);background:none;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+.navlinks button:hover{background:var(--surface2);color:var(--ink)}
+.navlinks button.active{color:var(--teal);background:var(--teal-soft)}
+.page{display:none;padding:36px 0 64px}
+.page.on{display:block}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 11px;border-radius:999px;background:var(--teal-soft);color:var(--teal-ink);font-weight:500}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px 22px;box-shadow:var(--shadow)}
+.btn{font-family:'Sora';font-weight:500;font-size:15px;border:none;border-radius:10px;padding:12px 20px;cursor:pointer;background:var(--teal);color:#fff}
+.btn:hover{background:var(--teal-dark)}
+.btn.ghost{background:transparent;color:var(--teal);border:1px solid var(--border)}
+.input{width:100%;font-family:'Manrope';font-size:16px;padding:14px 16px 14px 44px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink)}
+.input:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft)}
+.chip{font-size:13px;padding:7px 13px;border-radius:999px;background:var(--surface);border:1px solid var(--border);cursor:pointer}
+.chip:hover{border-color:var(--teal);color:var(--teal)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.muted{color:var(--muted)}
+.hero-h{font-size:clamp(30px,5vw,46px);letter-spacing:-.02em}
+.step{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px}
+.stepn{width:30px;height:30px;border-radius:8px;background:var(--teal-soft);color:var(--teal-ink);display:flex;align-items:center;justify-content:center;font-family:'Sora';font-weight:600;font-size:14px;margin-bottom:12px}
+.pill{font-size:12px;padding:3px 10px;border-radius:999px;font-weight:500}
+.trow{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--border)}
+.trow:last-child{border-bottom:none}
+.rank{font-family:'Sora';font-weight:600;color:var(--muted);width:22px}
+.foot{border-top:1px solid var(--border);padding:24px 0;color:var(--muted);font-size:13px}
+.demoflag{font-size:12px;color:var(--amber);background:var(--amber-soft);padding:3px 10px;border-radius:999px}
+</style>
+
+<svg width="0" height="0" style="position:absolute"><defs><g id="owl"><rect width="512" height="512" rx="120" fill="#0F172A"/><ellipse cx="256" cy="300" rx="150" ry="162" fill="#E7C9A0"/><ellipse cx="256" cy="336" rx="90" ry="118" fill="#F5E8D3"/><circle cx="200" cy="258" r="62" fill="#FFF" stroke="#0D9488" stroke-width="14"/><circle cx="312" cy="258" r="62" fill="#FFF" stroke="#0D9488" stroke-width="14"/><circle cx="208" cy="262" r="22" fill="#1E293B"/><circle cx="304" cy="262" r="22" fill="#1E293B"/><polygon points="256,300 240,324 272,324" fill="#E8A33D"/></g></defs></svg>
+
+<nav><div class="wrap navrow">
+  <div class="brand" onclick="go('home')"><svg width="30" height="30" viewBox="0 0 512 512"><use href="#owl"/></svg>Demand<b>Lens</b></div>
+  <div class="navlinks">
+    <button id="n-home" class="active" onclick="go('home')">Home</button>
+    <button id="n-result" onclick="go('result')">Analyze</button>
+    <button id="n-trending" onclick="go('trending')">Trending</button>
+    <button id="n-about" onclick="go('about')">How it works</button>
+  </div>
+</div></nav>
+
+<main class="wrap">
+
+<section id="home" class="page on">
+  <div style="text-align:center;max-width:680px;margin:12px auto 0">
+    <span class="badge">Before you spend</span>
+    <h1 class="hero-h" style="margin:18px 0 12px">Know what to sell<br>before you burn ad budget.</h1>
+    <p class="muted" style="font-size:18px;margin:0 0 28px">DemandLens checks real market demand for any product — then tells you: worth testing, or a waste of money.</p>
+    <div style="position:relative;max-width:520px;margin:0 auto">
+      <i class="ti ti-search" style="position:absolute;left:16px;top:15px;color:var(--muted)"></i>
+      <input id="q" class="input" placeholder="Enter a product or niche…" onkeydown="if(event.key==='Enter')run()">
+    </div>
+    <button class="btn" style="margin-top:14px" onclick="run()">Check demand →</button>
+    <p class="muted" style="font-size:13px;margin-top:22px">Try an example:</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
+      <span class="chip" onclick="load('shampoo')">L'Oréal Dream Long Shampoo</span>
+      <span class="chip" onclick="load('hvac')">Goodman R-32 AC condenser</span>
+      <span class="chip" onclick="load('rosemary')">Rosemary hair oil</span>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:52px">
+    <div class="step"><div class="stepn">1</div><h3 style="font-size:17px;margin-bottom:6px">Is there demand?</h3><p class="muted" style="margin:0;font-size:14px">A 0–100 demand score from search, ads and social signals — with an AI verdict.</p></div>
+    <div class="step"><div class="stepn">2</div><h3 style="font-size:17px;margin-bottom:6px">Am I too late?</h3><p class="muted" style="margin:0;font-size:14px">Lifecycle stage — emerging, growing, peaking or dying — and weeks of runway left.</p></div>
+    <div class="step"><div class="stepn">3</div><h3 style="font-size:17px;margin-bottom:6px">What next?</h3><p class="muted" style="margin:0;font-size:14px">Related rising niches to sell alongside it, personalised to you.</p></div>
+  </div>
+</section>
+
+<section id="result" class="page">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+    <button class="btn ghost" style="padding:8px 14px;font-size:14px" onclick="go('home')"><i class="ti ti-arrow-left"></i> Back</button>
+    <span class="demoflag"><i class="ti ti-flask"></i> Prototype · sample data</span>
+  </div>
+  <div class="card" style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+    <i class="ti ti-search muted"></i>
+    <span id="r-title" style="font-size:17px;font-family:'Sora';font-weight:500">—</span>
+    <span id="r-cat" class="pill" style="margin-left:auto;background:var(--teal-soft);color:var(--teal-ink)">—</span>
+    <span id="r-conf" class="pill" style="background:var(--teal-soft);color:var(--teal-ink)"><i class="ti ti-circle-check"></i> High confidence</span>
+  </div>
+  <div class="grid2" style="margin-bottom:14px">
+    <div class="card">
+      <p class="muted" style="margin:0 0 10px;font-size:14px">Demand score</p>
+      <div style="display:flex;align-items:center;gap:18px">
+        <svg width="104" height="104" viewBox="0 0 104 104"><circle cx="52" cy="52" r="45" fill="none" stroke="var(--border)" stroke-width="9"/><circle id="gauge" cx="52" cy="52" r="45" fill="none" stroke="var(--teal)" stroke-width="9" stroke-linecap="round" stroke-dasharray="283" stroke-dashoffset="283" transform="rotate(-90 52 52)"/><text id="g-num" x="52" y="60" text-anchor="middle" font-size="28" font-family="Sora" font-weight="600" fill="var(--ink)">0</text></svg>
+        <div>
+          <span id="r-verdict" class="pill" style="background:var(--teal-soft);color:var(--teal-ink);display:inline-block;margin-bottom:10px">—</span>
+          <div id="r-evidence" style="font-size:14px" class="muted"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <p class="muted" style="margin:0 0 8px;font-size:14px">Search interest · last 8 weeks</p>
+      <svg width="100%" height="104" viewBox="0 0 260 104" preserveAspectRatio="none"><polyline id="spark" points="" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle id="sparkdot" r="4.5" fill="var(--teal)"/></svg>
+      <p id="r-trend" style="font-size:14px;color:var(--teal-ink);margin:8px 0 0"></p>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px">
+      <p class="muted" style="margin:0;font-size:14px">Lifecycle stage</p>
+      <span id="r-runway" style="font-size:14px"></span>
+    </div>
+    <div id="lifebar" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:13px"></div>
+    <p id="r-lifenote" class="muted" style="font-size:14px;margin:14px 0 0"></p>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <p class="muted" style="margin:0 0 12px;font-size:14px">Sell next — related rising niches</p>
+    <div id="r-recs" style="display:flex;flex-wrap:wrap;gap:9px"></div>
+  </div>
+  <div class="card" style="background:var(--teal-soft);border-color:transparent">
+    <p style="margin:0 0 6px;font-size:14px;color:var(--teal-ink);font-weight:500"><i class="ti ti-sparkles"></i> AI verdict</p>
+    <p id="r-ai" style="margin:0;font-size:16px;color:var(--ink)"></p>
+  </div>
+</section>
+
+<section id="trending" class="page">
+  <h1 style="font-size:26px;margin-bottom:6px">Trending niches</h1>
+  <p class="muted" style="margin:0 0 8px">Rising demand right now — spot the wave early.</p>
+  <span class="demoflag" style="display:inline-block;margin-bottom:18px"><i class="ti ti-flask"></i> Prototype · sample data</span>
+  <div class="card" id="tlist"></div>
+</section>
+
+<section id="about" class="page">
+  <h1 style="font-size:26px;margin-bottom:14px">How DemandLens works</h1>
+  <p class="muted" style="max-width:640px;margin:0 0 26px">Most sellers pick a product, spend on ads, then find out nobody wanted it. DemandLens answers three questions before you spend — each powered by a different kind of AI.</p>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div class="card"><h3 style="font-size:18px;margin-bottom:6px">1 · Demand Radar <span class="pill" style="background:var(--teal-soft);color:var(--teal-ink)">Generative AI</span></h3><p class="muted" style="margin:0">Aggregates search (Google Trends), ad activity (Meta Ad Library) and social (TikTok) into one demand score, then an LLM writes a plain verdict.</p></div>
+    <div class="card"><h3 style="font-size:18px;margin-bottom:6px">2 · Lifecycle Classifier <span class="pill" style="background:var(--amber-soft);color:var(--amber)">Machine Learning</span></h3><p class="muted" style="margin:0">A model reads the trend curve's shape (slope, growth, deceleration) to classify the stage and estimate runway — validated by backtesting.</p></div>
+    <div class="card"><h3 style="font-size:18px;margin-bottom:6px">3 · Niche Recommender <span class="pill" style="background:var(--teal-soft);color:var(--teal-ink)">Embeddings</span></h3><p class="muted" style="margin:0">Finds adjacent rising niches using similarity/embeddings — personalised to what you already sell.</p></div>
+  </div>
+</section>
+
+</main>
+<div class="foot"><div class="wrap">DemandLens · final-year project prototype · sample data shown for demonstration</div></div>
+
+<script>
+const DATA={
+  shampoo:{title:"L'Oréal Dream Long Restoring Shampoo 360",cat:"Hair care · Shampoo",score:82,verdict:"Strong — worth testing",trend:"+38% over 8 weeks (hair-tok driven)",
+    spark:[80,75,71,61,53,41,30,16],stage:1,runway:"~6–8 weeks runway",
+    life:"Rising fast but not yet peaked — you're early enough. Move before it saturates.",
+    ev:[["ti-trending-up","Search trend rising","var(--teal-ink)"],["ti-speakerphone","Ad activity: high","var(--amber)"],["ti-users","Competition: medium-high","var(--amber)"]],
+    recs:[["Rosemary hair oil",1],["Hair growth serum",1],["Repair hair mask",1],["Silk pillowcase",0]],
+    ai:"Hair repair is trending hard on TikTok and search is climbing — a good time to test. Competition is real, so lead with a sharp angle ('360 restore for damaged long hair'). Pair it with rosemary oil, which is rising even faster."},
+  hvac:{title:"Goodman 1.5 Ton R-32 AC Condenser",cat:"HVAC · AC condenser",score:78,verdict:"Solid — worth stocking",trend:"+21% over 8 weeks (regulation driven)",
+    spark:[62,60,58,52,48,42,36,30],stage:1,runway:"long runway (R-410A phase-out)",
+    life:"R-32 is replacing the old refrigerant — early-stage adoption with a long runway. But AC is seasonal, so stock before summer.",
+    ev:[["ti-trending-up","Search trend rising","var(--teal-ink)"],["ti-speakerphone","Ad activity: low","var(--amber)"],["ti-users","Competition: medium","var(--amber)"]],
+    recs:[["R-32 air handlers",1],["R-454B units",1],["Smart thermostats",1],["Line sets",0]],
+    ai:"R-32 units are rising because of the 2025 refrigerant regulation phasing out R-410A. You're early, not late. Stock the matching air handlers too — they sell together."},
+  rosemary:{title:"Rosemary hair growth oil",cat:"Hair care · Hair oil",score:88,verdict:"Hot — move fast",trend:"+64% over 8 weeks (viral)",
+    spark:[70,64,55,44,34,24,14,8],stage:2,runway:"~3–4 weeks runway",
+    life:"Near its peak — demand is very high but competition is flooding in. Move fast or you'll be late.",
+    ev:[["ti-trending-up","Search trend: surging","var(--teal-ink)"],["ti-speakerphone","Ad activity: very high","var(--danger)"],["ti-users","Competition: high","var(--danger)"]],
+    recs:[["Scalp massager",1],["Hair growth serum",1],["Repair shampoo",1],["Derma roller",0]],
+    ai:"Rosemary oil is genuinely viral right now — huge demand, but everyone's jumping in. If you move fast with a differentiated bundle you can still win; if you're slow, you'll be one of a hundred stores."}
+};
+const STAGES=["Emerging","Growing","Peaking","Declining"];
+function go(p){document.querySelectorAll('.page').forEach(e=>e.classList.remove('on'));document.getElementById(p).classList.add('on');
+  document.querySelectorAll('.navlinks button').forEach(b=>b.classList.remove('active'));
+  var n=document.getElementById('n-'+p); if(n)n.classList.add('active'); window.scrollTo(0,0);}
+function run(){var v=(document.getElementById('q').value||'').toLowerCase();var k='shampoo';
+  if(v.includes('ac')||v.includes('condenser')||v.includes('hvac')||v.includes('goodman'))k='hvac';
+  else if(v.includes('rosemary')||v.includes('oil'))k='rosemary';
+  else if(v.trim()){render(Object.assign({},DATA.shampoo,{title:document.getElementById('q').value,cat:"Sample analysis"}));go('result');return;}
+  load(k);}
+function load(k){render(DATA[k]);go('result');}
+function render(d){
+  document.getElementById('r-title').textContent=d.title;
+  document.getElementById('r-cat').textContent=d.cat;
+  document.getElementById('r-verdict').textContent=d.verdict;
+  document.getElementById('r-trend').textContent="↗ "+d.trend;
+  document.getElementById('r-runway').innerHTML='<i class="ti ti-clock muted"></i> '+d.runway;
+  document.getElementById('r-lifenote').textContent=d.life;
+  document.getElementById('r-ai').textContent=d.ai;
+  document.getElementById('r-evidence').innerHTML=d.ev.map(e=>'<div><i class="ti '+e[0]+'" style="color:'+e[2]+'"></i> '+e[1]+'</div>').join('');
+  document.getElementById('r-recs').innerHTML=d.recs.map(r=>'<span class="chip">'+r[0]+(r[1]?' <span style="color:var(--teal-ink)">↑</span>':'')+'</span>').join('');
+  document.getElementById('lifebar').innerHTML=STAGES.map((s,i)=>'<div style="padding:9px 4px;border-radius:8px;background:'+(i===d.stage?'var(--teal)':'var(--surface2)')+';color:'+(i===d.stage?'#fff':'var(--muted)')+'">'+s+(i===d.stage?' ●':'')+'</div>').join('');
+  var num=document.getElementById('g-num');var goal=d.score;var cur=0;
+  document.getElementById('gauge').setAttribute('stroke-dashoffset',283-(283*d.score/100));
+  clearInterval(window._t);window._t=setInterval(function(){cur+=3;if(cur>=goal){cur=goal;clearInterval(window._t);}num.textContent=cur;},18);
+  var pts=d.spark.map((y,i)=>(i*(260/7))+','+y).join(' ');
+  document.getElementById('spark').setAttribute('points',pts);
+  document.getElementById('sparkdot').setAttribute('cx',260);document.getElementById('sparkdot').setAttribute('cy',d.spark[7]);
+}
+document.getElementById('tlist').innerHTML=[
+  ["Rosemary hair oil","Hair care",88,"surging"],["Stanley-style tumblers","Drinkware",84,"rising"],
+  ["R-32 AC units","HVAC",78,"rising"],["Hair repair shampoo","Hair care",82,"rising"],
+  ["LED sunset lamp","Home decor",61,"cooling"],["Fidget toys","Toys",44,"declining"]
+].map((r,i)=>'<div class="trow"><span class="rank">'+(i+1)+'</span><div style="flex:1"><div style="font-weight:500">'+r[0]+'</div><div class="muted" style="font-size:13px">'+r[1]+'</div></div><span class="pill" style="background:var(--teal-soft);color:var(--teal-ink)">'+r[2]+'</span><span style="font-family:Sora;font-weight:600;width:34px;text-align:right">'+r[2>0?2:2]+'</span><span style="font-family:Sora;font-weight:600;width:32px;text-align:right">'+r[2]+'</span></div>').join('');
+document.getElementById('tlist').innerHTML=[
+  ["Rosemary hair oil","Hair care",88,"surging"],["Stanley-style tumblers","Drinkware",84,"rising"],
+  ["Hair repair shampoo","Hair care",82,"rising"],["R-32 AC units","HVAC",78,"rising"],
+  ["LED sunset lamp","Home decor",61,"cooling"],["Fidget toys","Toys",44,"declining"]
+].map((r,i)=>'<div class="trow"><span class="rank">'+(i+1)+'</span><div style="flex:1"><div style="font-weight:500">'+r[0]+'</div><div class="muted" style="font-size:13px">'+r[1]+'</div></div><span class="pill" style="background:var(--teal-soft);color:var(--teal-ink)">'+r[3]+'</span><span style="font-family:Sora;font-weight:600;width:34px;text-align:right">'+r[2]+'</span></div>').join('');
+</script>
