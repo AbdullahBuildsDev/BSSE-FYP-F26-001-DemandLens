@@ -1,10 +1,64 @@
 /**
  * Cloudflare Pages Function — /api/demand
- * A JavaScript port of the Python Demand Radar (Module 1) so the live demo runs
- * entirely on Cloudflare Pages. The full Python engine lives in /backend.
+ * Module 1 (Demand Radar). Tries LIVE Google Trends for real search-interest data;
+ * falls back to deterministic sample data if Trends is unavailable, so the demo
+ * never breaks. The full Python engine lives in /backend.
  */
 const LIFECYCLE = ["Emerging", "Growing", "Peaking", "Declining", "Saturated"];
+const UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " +
+  "(KHTML, like Gecko) Chrome/125.0 Safari/537.36";
 
+/* ---------- live Google Trends (unofficial) ---------- */
+function stripPrefix(text) {
+  const i = text.indexOf("{");
+  return JSON.parse(text.slice(i));
+}
+async function timedFetch(url, ms = 7000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, {
+      signal: ctrl.signal,
+      headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" },
+    });
+  } finally {
+    clearTimeout(t);
+  }
+}
+async function fetchGoogleTrends(query, n = 12) {
+  // 1) explore → get the TIMESERIES widget token + request
+  const exploreReq = {
+    comparisonItem: [{ keyword: query, geo: "", time: "today 3-m" }],
+    category: 0,
+    property: "",
+  };
+  const u1 =
+    "https://trends.google.com/trends/api/explore?hl=en-US&tz=0&req=" +
+    encodeURIComponent(JSON.stringify(exploreReq));
+  const r1 = await timedFetch(u1);
+  if (!r1.ok) throw new Error("explore " + r1.status);
+  const j1 = stripPrefix(await r1.text());
+  const widget = (j1.widgets || []).find((w) => w.id === "TIMESERIES");
+  if (!widget) throw new Error("no timeseries widget");
+
+  // 2) widget data → interest over time
+  const u2 =
+    "https://trends.google.com/trends/api/widgetdata/multiline?hl=en-US&tz=0&req=" +
+    encodeURIComponent(JSON.stringify(widget.request)) +
+    "&token=" + widget.token;
+  const r2 = await timedFetch(u2);
+  if (!r2.ok) throw new Error("widget " + r2.status);
+  const j2 = stripPrefix(await r2.text());
+  const timeline = j2?.default?.timelineData || [];
+  const series = timeline
+    .map((d) => (Array.isArray(d.value) ? Number(d.value[0]) : null))
+    .filter((v) => v !== null && !Number.isNaN(v));
+  if (series.length < 4) throw new Error("empty series");
+  return series.slice(-n);
+}
+
+/* ---------- sample fallback ---------- */
 async function sampleSeries(query, n = 12) {
   const data = new TextEncoder().encode(query.toLowerCase().trim());
   const buf = await crypto.subtle.digest("SHA-256", data);
@@ -22,8 +76,8 @@ async function sampleSeries(query, n = 12) {
   return out;
 }
 
+/* ---------- scoring ---------- */
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-
 function trendSlope(s) {
   const n = s.length; if (n < 2) return 0;
   const xs = s.map((_, i) => i); const mx = mean(xs); const my = mean(s);
@@ -38,7 +92,6 @@ function growthRate(s) {
   return Math.round(((last - first) / first) * 1000) / 10;
 }
 const recentLevel = (s) => mean(s.slice(-Math.max(1, Math.floor(s.length / 3))));
-
 function demandScore(s) {
   const level = recentLevel(s);
   const slopeC = Math.max(0, Math.min(100, 50 + trendSlope(s) * 8));
@@ -78,7 +131,18 @@ export async function onRequestGet(context) {
       status: 400, headers: { "content-type": "application/json" },
     });
   }
-  const series = await sampleSeries(q);
+
+  let series, source, confidence;
+  try {
+    series = await fetchGoogleTrends(q);
+    source = "google_trends";
+    confidence = "high";
+  } catch (e) {
+    series = await sampleSeries(q);
+    source = "sample_data";
+    confidence = "low";
+  }
+
   const score = demandScore(series);
   const stage = lifecycleStage(series);
   const direction = trendDirection(series);
@@ -88,6 +152,7 @@ export async function onRequestGet(context) {
   const momentum = Math.max(0, Math.min(100, 50 + trendSlope(series) * 8));
   const stability = Math.max(0, Math.min(100, 100 - (Math.max(...series) - Math.min(...series))));
   const sign = growth >= 0 ? "+" : "";
+
   const result = {
     query: q,
     demand_score: score,
@@ -102,11 +167,15 @@ export async function onRequestGet(context) {
       { name: "Stability", value: Math.round(stability) },
     ],
     reasoning: `"${q}" shows a ${direction.toLowerCase()} search trend (${sign}${growth}% across the window) and sits in the ${stage.toLowerCase()} stage. Demand score ${score}/100 → ${verdict}.`,
-    confidence: "low",
+    confidence,
     evidence: evidence(q),
-    data_source: "sample_data",
+    data_source: source,
   };
   return new Response(JSON.stringify(result), {
-    headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+    headers: {
+      "content-type": "application/json",
+      "access-control-allow-origin": "*",
+      "cache-control": "s-maxage=3600",
+    },
   });
 }

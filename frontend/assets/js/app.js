@@ -9,11 +9,14 @@ const emptyEl = $("empty"), loadingEl = $("loading"), reportEl = $("report"), er
 let chart = null;
 const LIFECYCLE = ["Emerging", "Growing", "Peaking", "Declining", "Saturated"];
 
-async function pingApi() {
+async function pingApi(retry = 1) {
   const s = $("apiStatus");
   try { const r = await fetch(`${API_BASE}/health`); if (!r.ok) throw 0;
     s.className = "tb-status ok"; s.innerHTML = '<span class="dot"></span> API online';
-  } catch { s.className = "tb-status down"; s.innerHTML = '<span class="dot"></span> API offline'; }
+  } catch {
+    if (retry > 0) { setTimeout(() => pingApi(retry - 1), 1500); return; }
+    s.className = "tb-status down"; s.innerHTML = '<span class="dot"></span> API offline';
+  }
 }
 pingApi();
 
