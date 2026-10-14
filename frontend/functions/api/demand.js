@@ -1,67 +1,58 @@
 /**
- * Cloudflare Pages Function — /api/demand
- * Module 1 (Demand Radar). Tries LIVE Google Trends for real search-interest data;
- * falls back to deterministic sample data if Trends is unavailable, so the demo
- * never breaks. The full Python engine lives in /backend.
+ * Cloudflare Pages Function — /api/demand  (Module 1 — Demand Radar)
+ *
+ * Real demand signal: Wikipedia pageviews (free, keyless, reliable from Cloudflare)
+ * as a public-interest proxy. Google Trends' free endpoint is heavily rate-limited
+ * (HTTP 429) from datacenter IPs, so it is not used here. If no real signal is
+ * available for a query, we fall back to deterministic sample data so the demo
+ * never breaks. The full Python engine (with pytrends) lives in /backend.
  */
-const LIFECYCLE = ["Emerging", "Growing", "Peaking", "Declining", "Saturated"];
-const UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " +
-  "(KHTML, like Gecko) Chrome/125.0 Safari/537.36";
+const UA = "DemandLens-FYP/0.1 (Superior University; contact: abdullahawan76001@gmail.com)";
 
-/* ---------- live Google Trends (unofficial) ---------- */
-function stripPrefix(text) {
-  const i = text.indexOf("{");
-  return JSON.parse(text.slice(i));
-}
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
 async function timedFetch(url, ms = 7000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetch(url, {
-      signal: ctrl.signal,
-      headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" },
-    });
-  } finally {
-    clearTimeout(t);
-  }
+    return await fetch(url, { signal: ctrl.signal, headers: { "User-Agent": UA, "Accept": "application/json" } });
+  } finally { clearTimeout(t); }
 }
-async function fetchGoogleTrends(query, n = 12) {
-  // 1) explore → get the TIMESERIES widget token + request
-  const exploreReq = {
-    comparisonItem: [{ keyword: query, geo: "", time: "today 3-m" }],
-    category: 0,
-    property: "",
-  };
-  const u1 =
-    "https://trends.google.com/trends/api/explore?hl=en-US&tz=0&req=" +
-    encodeURIComponent(JSON.stringify(exploreReq));
-  const r1 = await timedFetch(u1);
-  if (!r1.ok) throw new Error("explore " + r1.status);
-  const j1 = stripPrefix(await r1.text());
-  const widget = (j1.widgets || []).find((w) => w.id === "TIMESERIES");
-  if (!widget) throw new Error("no timeseries widget");
 
-  // 2) widget data → interest over time
-  const u2 =
-    "https://trends.google.com/trends/api/widgetdata/multiline?hl=en-US&tz=0&req=" +
-    encodeURIComponent(JSON.stringify(widget.request)) +
-    "&token=" + widget.token;
-  const r2 = await timedFetch(u2);
-  if (!r2.ok) throw new Error("widget " + r2.status);
-  const j2 = stripPrefix(await r2.text());
-  const timeline = j2?.default?.timelineData || [];
-  const series = timeline
-    .map((d) => (Array.isArray(d.value) ? Number(d.value[0]) : null))
-    .filter((v) => v !== null && !Number.isNaN(v));
-  if (series.length < 4) throw new Error("empty series");
-  return series.slice(-n);
+/* ---------- real signal: Wikipedia pageviews ---------- */
+async function fetchWikipediaInterest(query, n = 12) {
+  // 1) find the best-matching article
+  const su = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(query)}&limit=1&namespace=0&format=json`;
+  const sr = await timedFetch(su);
+  if (!sr.ok) throw new Error("opensearch " + sr.status);
+  const sj = await sr.json();
+  const title = sj?.[1]?.[0];
+  if (!title) throw new Error("no article");
+
+  // 2) daily pageviews for the last ~12 weeks
+  const article = encodeURIComponent(title.replace(/ /g, "_"));
+  const end = new Date(), start = new Date();
+  start.setUTCDate(start.getUTCDate() - 84);
+  const fmt = (d) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`;
+  const pu = `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/all-agents/${article}/daily/${fmt(start)}/${fmt(end)}`;
+  const pr = await timedFetch(pu);
+  if (!pr.ok) throw new Error("pageviews " + pr.status);
+  const pj = await pr.json();
+  const daily = (pj.items || []).map((it) => it.views);
+  if (daily.length < 14) throw new Error("thin data");
+
+  // 3) resample into n buckets and normalize to 0-100 (relative to peak)
+  const size = Math.floor(daily.length / n);
+  const buckets = [];
+  for (let i = 0; i < n; i++) buckets.push(mean(daily.slice(i * size, (i + 1) * size)));
+  const mx = Math.max(...buckets) || 1;
+  const series = buckets.map((v) => Math.max(0, Math.min(100, Math.round((v / mx) * 100))));
+  return { series, title };
 }
 
 /* ---------- sample fallback ---------- */
 async function sampleSeries(query, n = 12) {
-  const data = new TextEncoder().encode(query.toLowerCase().trim());
-  const buf = await crypto.subtle.digest("SHA-256", data);
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(query.toLowerCase().trim()));
   const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
   let seed = BigInt("0x" + hex);
   const base = Number(30n + (seed % 40n));
@@ -70,14 +61,12 @@ async function sampleSeries(query, n = 12) {
   const out = [];
   for (let i = 0; i < n; i++) {
     rng = (1103515245n * rng + 12345n) & 0x7fffffffn;
-    const noise = Number(rng % 15n) - 7;
-    out.push(Math.max(0, Math.min(100, Math.round(base + slope * i + noise))));
+    out.push(Math.max(0, Math.min(100, Math.round(base + slope * i + (Number(rng % 15n) - 7)))));
   }
   return out;
 }
 
 /* ---------- scoring ---------- */
-const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 function trendSlope(s) {
   const n = s.length; if (n < 2) return 0;
   const xs = s.map((_, i) => i); const mx = mean(xs); const my = mean(s);
@@ -132,15 +121,14 @@ export async function onRequestGet(context) {
     });
   }
 
-  let series, source, confidence;
+  let series, source, confidence, matched = null;
   try {
-    series = await fetchGoogleTrends(q);
-    source = "google_trends";
-    confidence = "high";
+    const w = await fetchWikipediaInterest(q);
+    series = w.series; matched = w.title;
+    source = "wikipedia_interest"; confidence = "medium";
   } catch (e) {
     series = await sampleSeries(q);
-    source = "sample_data";
-    confidence = "low";
+    source = "sample_data"; confidence = "low";
   }
 
   const score = demandScore(series);
@@ -162,20 +150,19 @@ export async function onRequestGet(context) {
     growth_rate_pct: growth,
     interest_series: series,
     signal_breakdown: [
-      { name: "Search demand", value: Math.round(level) },
+      { name: "Public interest", value: Math.round(level) },
       { name: "Momentum", value: Math.round(momentum) },
       { name: "Stability", value: Math.round(stability) },
     ],
-    reasoning: `"${q}" shows a ${direction.toLowerCase()} search trend (${sign}${growth}% across the window) and sits in the ${stage.toLowerCase()} stage. Demand score ${score}/100 → ${verdict}.`,
+    reasoning:
+      `"${q}" shows a ${direction.toLowerCase()} interest trend (${sign}${growth}% across the window) and sits in the ${stage.toLowerCase()} stage. Demand score ${score}/100 → ${verdict}.` +
+      (matched ? ` (signal: Wikipedia interest for "${matched}")` : ""),
+    matched_topic: matched,
     confidence,
     evidence: evidence(q),
     data_source: source,
   };
   return new Response(JSON.stringify(result), {
-    headers: {
-      "content-type": "application/json",
-      "access-control-allow-origin": "*",
-      "cache-control": "s-maxage=3600",
-    },
+    headers: { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "s-maxage=3600" },
   });
 }

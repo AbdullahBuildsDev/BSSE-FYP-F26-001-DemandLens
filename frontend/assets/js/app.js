@@ -52,11 +52,13 @@ function render(d) {
   const stageIdx = LIFECYCLE.indexOf(d.lifecycle_stage);
   const gc = d.growth_rate_pct > 0 ? "pos" : d.growth_rate_pct < 0 ? "neg" : "";
   const gsign = d.growth_rate_pct > 0 ? "+" : "";
-  const src = d.data_source === "google_trends" ? "Google Trends (live)" : "sample data";
+  const src = { google_trends: "Google Trends (live)", wikipedia_interest: "Wikipedia interest (live)" }[d.data_source] || "sample data";
   const confNote = {
     high: "Backed by live data across the full window.",
-    medium: "Partial data — treat as directional.",
-    low: "Running on sample data for the demo. Connect live Google Trends for full confidence.",
+    medium: d.matched_topic
+      ? `Live public-interest signal (Wikipedia: "${d.matched_topic}"). A keyed Google Trends source can be added for production.`
+      : "Live public-interest signal — treat as directional.",
+    low: "No live match for this exact term — showing a sample curve. Try a broader product/brand name.",
   }[d.confidence] || "";
 
   const kpi = (icon, k, v, sub, cls = "") =>
