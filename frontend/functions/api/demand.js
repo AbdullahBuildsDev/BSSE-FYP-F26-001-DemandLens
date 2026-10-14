@@ -20,14 +20,25 @@ async function timedFetch(url, ms = 7000) {
 }
 
 /* ---------- real signal: Wikipedia pageviews ---------- */
+const STOP = new Set(["mini", "portable", "best", "cheap", "new", "pro", "max", "plus", "the",
+  "for", "with", "and", "set", "kit", "smart", "ultra", "premium", "official", "buy", "online",
+  "price", "review", "reviews", "sale", "shop"]);
+const words = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.has(w));
+function isRelevant(query, title) {
+  const qt = new Set(words(query));
+  return words(title).some((w) => qt.has(w));
+}
+
 async function fetchWikipediaInterest(query, n = 12) {
-  // 1) find the best-matching article
-  const su = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(query)}&limit=1&namespace=0&format=json`;
+  // 1) full-text search → candidate article, then keep it only if it is actually relevant
+  const su = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=3&format=json`;
   const sr = await timedFetch(su);
-  if (!sr.ok) throw new Error("opensearch " + sr.status);
+  if (!sr.ok) throw new Error("search " + sr.status);
   const sj = await sr.json();
-  const title = sj?.[1]?.[0];
-  if (!title) throw new Error("no article");
+  const hits = sj?.query?.search || [];
+  const hit = hits.find((h) => isRelevant(query, h.title));
+  const title = hit?.title;
+  if (!title) throw new Error("no relevant article");
 
   // 2) daily pageviews for the last ~12 weeks
   const article = encodeURIComponent(title.replace(/ /g, "_"));
