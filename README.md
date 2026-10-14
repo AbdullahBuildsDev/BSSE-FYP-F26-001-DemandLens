@@ -6,6 +6,7 @@
 
   **_See demand before you spend._** · _Dekho, phir kharcho._
 
+  ![FYP ID](https://img.shields.io/badge/FYP%20ID-BSSE--FYP--F26--001-0D9488)
   ![Status](https://img.shields.io/badge/status-in%20development-0D9488)
   ![Type](https://img.shields.io/badge/project-Final%20Year%20Project-1E293B)
   ![Stream](https://img.shields.io/badge/stream-Design%20Challenge-0D9488)
@@ -96,7 +97,7 @@ Supervisor requirement: real users must use the product **free for ≥ 2 months*
 
 ## 👥 Team & Supervision
 
-**Supervisor:** Mr. Hafiz Ali Ahmed
+**FYP ID:** `BSSE-FYP-F26-001` · **Supervisor:** Mr. Hafiz Ali Ahmed
 
 | Role | Name | Reg. No |
 |------|------|---------|
