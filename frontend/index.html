@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DemandLens — See demand before you spend</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="brand">🦉 Demand<span>Lens</span></div>
+    <div class="tag">See demand before you spend</div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Check a product's demand <em>before</em> you spend</h1>
+      <p>Enter a product or niche. DemandLens scores real market demand and gives a GO / WATCH / AVOID verdict with evidence.</p>
+
+      <form id="form" class="search">
+        <input id="q" type="text" placeholder="e.g. ergonomic office chair" autocomplete="off" required />
+        <button type="submit" id="go">Analyze</button>
+      </form>
+      <div class="examples">
+        Try:
+        <button class="chip" data-q="ergonomic office chair">ergonomic office chair</button>
+        <button class="chip" data-q="mini portable blender">mini portable blender</button>
+        <button class="chip" data-q="fidget spinner">fidget spinner</button>
+      </div>
+    </section>
+
+    <section id="result" class="result hidden" aria-live="polite"></section>
+    <p id="status" class="status"></p>
+  </main>
+
+  <footer class="foot">
+    DemandLens · Module 1 — Demand Radar (MVP) · FYP BSSE-FYP-F26-001 · Superior University, Lahore
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -71,13 +71,31 @@ DemandLens-FYP/
 │   ├── proposal/             ← supervisor proposal (15 sections)
 │   ├── pitch/                ← approved pitch deck / slides
 │   └── templates/            ← FYP dept templates + documentation sample
+├── backend/                  ← FastAPI data/ML engine (Module 1 — Demand Radar MVP)
+├── frontend/                 ← dashboard (HTML/CSS/JS)
 ├── brand/                    ← logo & app icon
 ├── pilots/                   ← signed 2-month free pilot agreements
 │   ├── WeeOutSource-TheACOutlet/
 │   └── MomilFoods/
-├── meetings/                 ← weekly Minutes of Meeting (MoM)
-└── src/                      ← source code (planned architecture + build order)
+└── meetings/                 ← weekly Minutes of Meeting (MoM)
 ```
+
+## ▶️ Run locally
+
+```bash
+# 1) Backend (API)
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload          # → http://localhost:8000  (docs: /docs)
+
+# 2) Frontend (second terminal)
+cd frontend
+python3 -m http.server 8099            # → http://localhost:8099
+```
+
+Search a product (e.g. *ergonomic office chair*) to get a demand verdict.
+See [`backend/README.md`](backend/README.md) and [`frontend/README.md`](frontend/README.md).
 
 - **Proposal:** [`docs/proposal/DemandLens-Proposal.pdf`](docs/proposal/DemandLens-Proposal.pdf)
 - **Pitch deck (approved):** [`docs/pitch/DemandLens-Pitch-Deck.pdf`](docs/pitch/DemandLens-Pitch-Deck.pdf)

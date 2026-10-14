@@ -1,0 +1,7 @@
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.5
+
+# Optional — enables LIVE Google Trends in Module 1.
+# Without it, the API returns deterministic sample data (data_source="sample_data").
+# pytrends>=4.9
