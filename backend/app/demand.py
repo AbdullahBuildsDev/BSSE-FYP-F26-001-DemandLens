@@ -8,7 +8,7 @@ The reasoning string is a rule-based placeholder for the generative-LLM verdict.
 import urllib.parse
 
 from . import scoring
-from .models import DemandResult, EvidenceLink
+from .models import DemandResult, EvidenceLink, SignalBar
 from .signals import get_interest_series
 
 
@@ -44,6 +44,16 @@ def analyze_demand(query: str) -> DemandResult:
     growth = scoring.growth_rate(series)
     verdict = _verdict(score, stage)
 
+    # Sub-signals behind the score (all derived from the search-interest series).
+    level = scoring.recent_level(series)
+    momentum = max(0.0, min(100.0, 50 + scoring.trend_slope(series) * 8))
+    stability = max(0.0, min(100.0, 100 - (max(series) - min(series))))
+    breakdown = [
+        SignalBar(name="Search demand", value=int(round(level))),
+        SignalBar(name="Momentum", value=int(round(momentum))),
+        SignalBar(name="Stability", value=int(round(stability))),
+    ]
+
     confidence = "high" if source == "google_trends" else "low"
     sign = "+" if growth >= 0 else ""
     reasoning = (
@@ -60,6 +70,7 @@ def analyze_demand(query: str) -> DemandResult:
         trend_direction=direction,
         growth_rate_pct=growth,
         interest_series=series,
+        signal_breakdown=breakdown,
         reasoning=reasoning,
         confidence=confidence,
         evidence=_evidence(query),
