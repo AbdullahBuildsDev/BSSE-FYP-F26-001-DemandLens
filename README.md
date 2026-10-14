@@ -69,12 +69,14 @@ DemandLens-FYP/
 ├── README.md                 ← you are here
 ├── docs/
 │   ├── proposal/             ← supervisor proposal (15 sections)
-│   └── pitch/                ← approved pitch deck / slides
+│   ├── pitch/                ← approved pitch deck / slides
+│   └── templates/            ← FYP dept templates + documentation sample
 ├── brand/                    ← logo, app icon, interactive web mockup
 ├── pilots/                   ← signed 2-month free pilot agreements
 │   ├── WeeOutSource-TheACOutlet/
 │   └── MomilFoods/
 ├── validation/               ← outreach kit, validation form, seller list
+├── meetings/                 ← weekly Minutes of Meeting (MoM)
 └── src/                      ← source code (planned architecture + build order)
 ```
 
