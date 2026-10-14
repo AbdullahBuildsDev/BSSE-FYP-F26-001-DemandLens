@@ -11,6 +11,9 @@
   ![Type](https://img.shields.io/badge/project-Final%20Year%20Project-1E293B)
   ![Stream](https://img.shields.io/badge/stream-Design%20Challenge-0D9488)
   ![University](https://img.shields.io/badge/Superior%20University-Lahore-1E293B)
+
+  ### 🔴 Live demo → **[demandlens.pages.dev](https://demandlens.pages.dev)**
+  See it working, with screenshots & proof, in **[docs/showcase »](docs/showcase/)**
 </div>
 
 ---
