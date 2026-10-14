@@ -71,16 +71,14 @@ DemandLens-FYP/
 │   ├── proposal/             ← supervisor proposal (15 sections)
 │   ├── pitch/                ← approved pitch deck / slides
 │   └── templates/            ← FYP dept templates + documentation sample
-├── brand/                    ← logo, app icon, interactive web mockup
+├── brand/                    ← logo & app icon
 ├── pilots/                   ← signed 2-month free pilot agreements
 │   ├── WeeOutSource-TheACOutlet/
 │   └── MomilFoods/
-├── validation/               ← outreach kit, validation form, seller list
 ├── meetings/                 ← weekly Minutes of Meeting (MoM)
 └── src/                      ← source code (planned architecture + build order)
 ```
 
-- **Interactive mockup:** open [`brand/demandlens-app.html`](brand/demandlens-app.html) in a browser.
 - **Proposal:** [`docs/proposal/DemandLens-Proposal.pdf`](docs/proposal/DemandLens-Proposal.pdf)
 - **Pitch deck (approved):** [`docs/pitch/DemandLens-Pitch-Deck.pdf`](docs/pitch/DemandLens-Pitch-Deck.pdf)
 
