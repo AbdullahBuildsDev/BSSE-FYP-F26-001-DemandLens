@@ -1,0 +1,71 @@
+{
+  "holdout_accuracy": 0.9217,
+  "cv_accuracy_mean": 0.9305,
+  "cv_accuracy_std": 0.0046,
+  "n_samples": 2000,
+  "n_features": 11,
+  "classes": [
+    "Emerging",
+    "Growing",
+    "Peaking",
+    "Declining",
+    "Saturated"
+  ],
+  "confusion_matrix": [
+    [
+      106,
+      14,
+      0,
+      0,
+      0
+    ],
+    [
+      14,
+      99,
+      1,
+      0,
+      6
+    ],
+    [
+      1,
+      0,
+      119,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      114,
+      6
+    ],
+    [
+      0,
+      1,
+      0,
+      4,
+      115
+    ]
+  ],
+  "per_class_f1": {
+    "Emerging": 0.88,
+    "Growing": 0.846,
+    "Peaking": 0.992,
+    "Declining": 0.958,
+    "Saturated": 0.931
+  },
+  "feature_importances": {
+    "slope": 0.1957,
+    "level_ratio": 0.1761,
+    "growth_rate": 0.1709,
+    "volatility": 0.1155,
+    "early_level": 0.1099,
+    "mean_level": 0.0689,
+    "range": 0.066,
+    "recent_level": 0.034,
+    "slope_recent": 0.0286,
+    "argmax_pos": 0.0252,
+    "curvature": 0.0091
+  }
+}

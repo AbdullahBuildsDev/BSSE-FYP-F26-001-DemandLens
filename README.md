@@ -13,7 +13,7 @@
   ![University](https://img.shields.io/badge/Superior%20University-Lahore-1E293B)
 
   ### 🔴 Live demo → **[demandlens.pages.dev](https://demandlens.pages.dev)**
-  See it working, with screenshots & proof, in **[docs/showcase »](docs/showcase/)**
+  Working proof: **[docs/showcase »](docs/showcase/)** · ML module (92% acc): **[docs/ml »](docs/ml/)**
 </div>
 
 ---

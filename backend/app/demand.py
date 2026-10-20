@@ -39,7 +39,16 @@ def analyze_demand(query: str) -> DemandResult:
     series, source = get_interest_series(query)
 
     score = scoring.demand_score(series)
+    # Module 2 — Lifecycle Classifier: use the trained ML model when available,
+    # otherwise fall back to the rule-based stage.
     stage = scoring.lifecycle_stage(series)
+    try:
+        from ml.predict import predict_stage
+        ml = predict_stage(series)
+        if ml:
+            stage = ml["stage"]
+    except Exception:
+        pass
     direction = scoring.trend_direction(series)
     growth = scoring.growth_rate(series)
     verdict = _verdict(score, stage)
