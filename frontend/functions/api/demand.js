@@ -6,10 +6,48 @@
  * (HTTP 429) from datacenter IPs, so it is not used here. If no real signal is
  * available for a query, we fall back to deterministic sample data so the demo
  * never breaks. The full Python engine (with pytrends) lives in /backend.
+ *
+ * Module 2 (Lifecycle Classifier) runs live here too: a DecisionTree trained in
+ * Python (backend/ml) is exported to _lifecycle_tree.js and evaluated in JS.
  */
+import { TREE } from "./_lifecycle_tree.js";
+
 const UA = "DemandLens-FYP/0.1 (Superior University; contact: abdullahawan76001@gmail.com)";
 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
+/* ---------- Module 2: Lifecycle Classifier (ported DecisionTree) ---------- */
+function _std(s) { const m = mean(s); return Math.sqrt(mean(s.map((v) => (v - m) ** 2))); }
+function _slopeLS(s) {
+  const n = s.length; if (n < 2) return 0;
+  const xs = [...Array(n).keys()]; const mx = mean(xs); const my = mean(s);
+  let num = 0, den = 0;
+  for (let i = 0; i < n; i++) { num += (xs[i] - mx) * (s[i] - my); den += (xs[i] - mx) ** 2; }
+  return den ? num / den : 0;
+}
+function _features(s) {
+  const n = s.length, k = Math.max(1, Math.floor(n / 3));
+  const recent = mean(s.slice(-k)), early = mean(s.slice(0, k));
+  const growth = early > 0 ? ((recent - early) / early) * 100 : (recent > 0 ? 100 : 0);
+  const d1 = []; for (let i = 0; i < n - 1; i++) d1.push(s[i + 1] - s[i]);
+  const d2 = []; for (let i = 0; i < d1.length - 1; i++) d2.push(d1[i + 1] - d1[i]);
+  return [
+    recent, early, mean(s), _slopeLS(s), _slopeLS(s.slice(-Math.max(2, Math.floor(n / 2)))),
+    growth, _std(s), Math.max(...s) - Math.min(...s),
+    s.indexOf(Math.max(...s)) / (n - 1), d2.length ? mean(d2) : 0,
+    early > 0 ? recent / early : 2.0,
+  ];
+}
+function mlLifecycleStage(series) {
+  try {
+    const x = _features(series); let node = 0;
+    while (TREE.children_left[node] !== -1) {
+      node = x[TREE.feature[node]] <= TREE.threshold[node]
+        ? TREE.children_left[node] : TREE.children_right[node];
+    }
+    return TREE.classes[TREE.node_class[node]];
+  } catch { return null; }
+}
 
 async function timedFetch(url, ms = 7000) {
   const ctrl = new AbortController();
@@ -143,7 +181,7 @@ export async function onRequestGet(context) {
   }
 
   const score = demandScore(series);
-  const stage = lifecycleStage(series);
+  const stage = mlLifecycleStage(series) || lifecycleStage(series);
   const direction = trendDirection(series);
   const growth = growthRate(series);
   const verdict = verdictOf(score, stage);

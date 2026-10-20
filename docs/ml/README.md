@@ -68,9 +68,13 @@ python -m ml.viz                           # regenerate the visuals
 ```
 
 The backend (`app/demand.py`) uses this model for the lifecycle stage when present,
-falling back to the rule-based stage otherwise. *(The always-on Cloudflare demo uses
-the rule-based approximation, since it cannot run Python/scikit-learn; the ML model
-runs in the Python engine.)*
+falling back to the rule-based stage otherwise.
+
+**Live on the web too:** a compact **DecisionTree** (92.5% hold-out / 91.7% CV) is
+trained and **exported to JavaScript** (`backend/ml/export_js.py` → `frontend/functions/api/_lifecycle_tree.js`),
+so the always-on **Cloudflare demo also classifies the lifecycle with ML** (the JS port
+is verified to match the Python predictions exactly). The Python engine keeps the full
+RandomForest as the primary model.
 
 ## Next
 - **Module 3 — Niche Recommender** (embeddings / similarity).
