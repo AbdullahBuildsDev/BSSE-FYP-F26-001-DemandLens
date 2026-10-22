@@ -1,0 +1,40 @@
+export type EvidenceLink = { source: string; label: string; url: string };
+export type SignalBar = { name: string; value: number };
+
+export type DemandResult = {
+  query: string;
+  demand_score: number;
+  verdict: "GO" | "WATCH" | "AVOID";
+  lifecycle_stage: string;
+  trend_direction: string;
+  growth_rate_pct: number;
+  interest_series: number[];
+  signal_breakdown: SignalBar[];
+  reasoning: string;
+  confidence: "high" | "medium" | "low";
+  evidence: EvidenceLink[];
+  data_source: string;
+  matched_topic?: string | null;
+};
+
+// During the rebuild we reuse the existing live API (Cloudflare). Override with
+// NEXT_PUBLIC_API_BASE to point at a local/hosted backend later.
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE || "https://demandlens.pages.dev";
+
+export async function fetchDemand(q: string): Promise<DemandResult> {
+  const r = await fetch(`${API_BASE}/api/demand?q=${encodeURIComponent(q)}`);
+  if (!r.ok) throw new Error(`API ${r.status}`);
+  return r.json();
+}
+
+export async function pingHealth(): Promise<boolean> {
+  try {
+    const r = await fetch(`${API_BASE}/health`);
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+export const LIFECYCLE = ["Emerging", "Growing", "Peaking", "Declining", "Saturated"];
