@@ -14,7 +14,7 @@ function Reveal({ children, delay = 0, className = "" }: { children: React.React
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1], delay }}
+      transition={{ duration: 0.55, ease: "easeOut", delay }}
       className={className}
     >
       {children}
@@ -93,7 +93,7 @@ function Hero() {
 
         {/* product screenshot */}
         <motion.div
-          initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.28, ease: "easeOut" }}
           className="mx-auto mt-14 max-w-[1000px] overflow-hidden rounded-2xl border border-line bg-white shadow-[0_40px_80px_rgba(15,27,45,.14)]"
         >
           <div className="flex items-center gap-1.5 border-b border-line bg-[#fcfdfe] px-4 py-3">

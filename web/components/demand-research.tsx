@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, type Variants } from "framer-motion";
 import {
   Area,
   AreaChart,
@@ -26,9 +26,9 @@ const confBadge: Record<string, string> = {
   low: "bg-[#fbe4e2] text-[#d1453b]",
 };
 
-const item = {
+const item: Variants = {
   hidden: { opacity: 0, y: 14 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.16, 1, 0.3, 1] } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } },
 };
 
 export function DemandResearch({ onApi }: { onApi?: (online: boolean) => void }) {
