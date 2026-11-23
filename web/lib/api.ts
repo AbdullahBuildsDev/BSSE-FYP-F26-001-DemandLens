@@ -2,7 +2,9 @@ export type EvidenceLink = { source: string; label: string; url: string };
 export type SignalBar = { name: string; value: number };
 
 export type DemandResult = {
+  status?: "ok" | "insufficient_data";
   query: string;
+  message?: string | null;
   demand_score: number;
   verdict: "GO" | "WATCH" | "AVOID";
   lifecycle_stage: string;
@@ -11,7 +13,7 @@ export type DemandResult = {
   interest_series: number[];
   signal_breakdown: SignalBar[];
   reasoning: string;
-  confidence: "high" | "medium" | "low";
+  confidence: "high" | "medium" | "low" | "none";
   evidence: EvidenceLink[];
   data_source: string;
   matched_topic?: string | null;

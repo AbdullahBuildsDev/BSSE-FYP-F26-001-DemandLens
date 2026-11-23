@@ -34,14 +34,22 @@ curl "http://localhost:8000/api/demand?q=ergonomic office chair"
 app/
 ├── main.py      FastAPI app + routes
 ├── models.py    response schema (DemandResult)
-├── signals.py   signal collection (Google Trends via pytrends, offline fallback)
+├── signals.py   REAL signal: Wikipedia Pageviews API (keyless) + 24h cache
 ├── scoring.py   data-analytics core (slope, growth, weighted demand score, lifecycle)
 └── demand.py    Module 1 verdict + evidence layer
 ```
 
-**Live data:** install `pytrends` (see `requirements.txt`) to pull real Google Trends.
-Without it, the API returns deterministic **sample data** (`data_source: "sample_data"`,
-confidence `low`) so it always runs for the demo.
+**Live data (real, no fakes):** the search-interest signal comes from the
+**Wikipedia Pageviews API** — free, keyless, real public-interest counts. A query
+is resolved to its best-matching article, the last 84 days of daily pageviews are
+pulled and bucketed into 12 weekly totals, then mapped to a 0-100 popularity index
+(log-scaled, `data_source: "wikipedia_pageviews"`, confidence `medium`).
+
+There is **no sample/fake fallback**. If a product has no Wikipedia article or too
+little traffic to be a real signal, the API returns `status: "insufficient_data"`
+with every score field `null` and an honest message — it never invents a number.
+Results are cached on disk for 24h (`backend/.cache/`, gitignored) so repeats are
+instant and stay under Wikimedia's rate limits.
 
 ## Roadmap (next modules)
 - **M2 — Lifecycle Classifier:** replace the rule-based stage with a supervised ML model + backtesting.

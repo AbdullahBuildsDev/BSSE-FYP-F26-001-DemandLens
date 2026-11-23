@@ -1,5 +1,5 @@
 """API response models for DemandLens."""
-from typing import List
+from typing import List, Optional
 from pydantic import BaseModel
 
 
@@ -15,15 +15,21 @@ class SignalBar(BaseModel):
 
 
 class DemandResult(BaseModel):
+    status: str                # "ok" | "insufficient_data"
     query: str
-    demand_score: int          # 0-100
-    verdict: str               # GO / WATCH / AVOID
-    lifecycle_stage: str       # Emerging / Growing / Peaking / Declining / Saturated
-    trend_direction: str       # Rising / Stable / Falling
-    growth_rate_pct: float
-    interest_series: List[int] # weekly search-interest points (0-100)
-    signal_breakdown: List[SignalBar]  # sub-signals behind the score
-    reasoning: str
-    confidence: str            # high / medium / low
-    evidence: List[EvidenceLink]
-    data_source: str           # google_trends / sample_data
+    message: Optional[str] = None            # set when status == insufficient_data
+
+    # Scores — only present when status == "ok" (never faked).
+    demand_score: Optional[int] = None       # 0-100
+    verdict: Optional[str] = None            # GO / WATCH / AVOID
+    lifecycle_stage: Optional[str] = None    # Emerging / Growing / Peaking / Declining / Saturated
+    trend_direction: Optional[str] = None    # Rising / Stable / Falling
+    growth_rate_pct: Optional[float] = None
+    interest_series: List[int] = []          # weekly 0-100 popularity index (real)
+    signal_breakdown: List[SignalBar] = []   # sub-signals behind the score
+    reasoning: Optional[str] = None
+
+    confidence: str            # high / medium / low / none
+    evidence: List[EvidenceLink] = []
+    data_source: str           # wikipedia_interest / insufficient_data
+    matched_topic: Optional[str] = None   # resolved Wikipedia article title

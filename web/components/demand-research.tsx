@@ -149,9 +149,68 @@ export function DemandResearch({ onApi }: { onApi?: (online: boolean) => void })
           </motion.p>
         )}
 
-        {data && !loading && <Report key="report" d={data} />}
+        {data && !loading &&
+          (data.status === "insufficient_data" || data.demand_score == null ? (
+            <NoSignal key="nosignal" d={data} />
+          ) : (
+            <Report key="report" d={data} />
+          ))}
       </AnimatePresence>
     </div>
+  );
+}
+
+function NoSignal({ d }: { d: DemandResult }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="mt-5 rounded-2xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(15,27,45,0.05)]"
+    >
+      <div className="flex items-start gap-4">
+        <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#fbf0d9] text-[#c9820a]">
+          <Search className="size-6" />
+        </div>
+        <div className="min-w-0">
+          <h2 className="text-[17px] font-semibold text-ink">Not enough public signal</h2>
+          <p className="mt-1 max-w-[70ch] text-[13.5px] text-muted">
+            {d.message ??
+              "No reliable public demand signal for this exact term. Try a broader keyword (the product category) instead of a full model name."}
+          </p>
+          <p className="mt-2 text-[12.5px] text-faint">
+            No score is shown because no real data was found — we never show a made-up number.
+          </p>
+        </div>
+      </div>
+
+      {d.evidence?.length > 0 && (
+        <div className="mt-5">
+          <h3 className="mb-3 text-[12.5px] font-semibold uppercase tracking-wide text-muted">
+            Check it yourself
+          </h3>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
+            {d.evidence.map((e) => (
+              <a
+                key={e.source}
+                href={e.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-center gap-3 rounded-xl border border-line p-3.5 transition-all hover:-translate-y-0.5 hover:border-teal hover:bg-teal-soft"
+              >
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-2 font-bold text-teal-dark">
+                  {e.source[0]}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[13.5px] font-semibold">{e.source}</span>
+                  <span className="block truncate text-[12px] text-muted">{e.label}</span>
+                </span>
+                <ArrowUpRight className="ml-auto size-4 text-faint group-hover:text-teal" />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </motion.div>
   );
 }
 
