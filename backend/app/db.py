@@ -10,6 +10,7 @@ read back as history + stats (proves real database integration).
 """
 import json
 import os
+import ssl
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -18,6 +19,14 @@ from sqlalchemy import (
     create_engine, desc, func, insert, select,
 )
 from sqlalchemy.engine import Engine, make_url
+
+# Supabase / managed Postgres require TLS. Build one verified SSL context
+# (certifi CAs when available) and hand it to pg8000 via connect_args.
+try:
+    import certifi
+    _SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+except Exception:  # certifi not installed (e.g. bare local python) -> system CAs
+    _SSL_CTX = ssl.create_default_context()
 
 _metadata = MetaData()
 
@@ -38,24 +47,46 @@ analyses = Table(
 _engine: Optional[Engine] = None
 
 
-def _database_url() -> str:
-    """Resolve the DB URL from env (Postgres in prod) or a local SQLite file."""
-    url = os.environ.get("DATABASE_URL", "").strip()
-    if url:
-        # Railway/Heroku give "postgres://..."; normalise to a SQLAlchemy driver URL.
-        if url.startswith("postgres://"):
-            url = "postgresql+pg8000://" + url[len("postgres://"):]
-        elif url.startswith("postgresql://"):
-            url = "postgresql+pg8000://" + url[len("postgresql://"):]
-        return url
-    path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "demandlens.db"))
-    return f"sqlite:///{path}"
+def _resolve_url():
+    """Resolve the DB URL from env (Postgres in prod) or a local SQLite file.
+
+    Password handling is robust:
+      * If DB_PASSWORD is set, it is injected into the URL and SQLAlchemy
+        percent-encodes it for us (so symbols like @ : / never break parsing).
+      * A literal ``[YOUR-DATABASE-PASSWORD]`` placeholder (as pasted from the
+        Supabase dashboard) is stripped first.
+    """
+    raw = os.environ.get("DATABASE_URL", "").strip()
+    if not raw:
+        path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "demandlens.db"))
+        return make_url(f"sqlite:///{path}")
+
+    # Normalise to a SQLAlchemy driver URL (Supabase/Heroku give postgres://...).
+    if raw.startswith("postgres://"):
+        raw = "postgresql+pg8000://" + raw[len("postgres://"):]
+    elif raw.startswith("postgresql://"):
+        raw = "postgresql+pg8000://" + raw[len("postgresql://"):]
+
+    # Drop the dashboard placeholder so the URL parses even if left in.
+    raw = raw.replace(":[YOUR-DATABASE-PASSWORD]", "").replace("[YOUR-DATABASE-PASSWORD]", "")
+
+    url = make_url(raw)
+    pw = os.environ.get("DB_PASSWORD", "").strip()
+    if pw:
+        url = url.set(password=pw)   # SQLAlchemy encodes special chars safely
+    return url
 
 
 def _get_engine() -> Engine:
     global _engine
     if _engine is None:
-        _engine = create_engine(_database_url(), pool_pre_ping=True, future=True)
+        url = _resolve_url()
+        kwargs = dict(pool_pre_ping=True, future=True)
+        if url.get_backend_name() == "postgresql":
+            # TLS for Supabase + recycle pooled conns before the server drops them.
+            kwargs["connect_args"] = {"ssl_context": _SSL_CTX}
+            kwargs["pool_recycle"] = 1800
+        _engine = create_engine(url, **kwargs)
     return _engine
 
 
