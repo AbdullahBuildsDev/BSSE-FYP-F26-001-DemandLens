@@ -72,6 +72,23 @@ class _Resolver:
                 if c.lower() in lower:
                     self._map[key] = lower[c.lower()]
                     break
+        # Fallbacks for exports with decorated/location-specific column names
+        # (e.g. Shopify "Inventory Available: <Location>", SEO metafields).
+        if "inventory" not in self._map:
+            for low, orig in lower.items():
+                if low.startswith("inventory available"):
+                    self._map["inventory"] = orig
+                    break
+        if "seo_title" not in self._map:
+            for low, orig in lower.items():
+                if "title_tag" in low:
+                    self._map["seo_title"] = orig
+                    break
+        if "seo_desc" not in self._map:
+            for low, orig in lower.items():
+                if "description_tag" in low:
+                    self._map["seo_desc"] = orig
+                    break
 
     def has(self, key: str) -> bool:
         return key in self._map
@@ -291,6 +308,10 @@ def audit_csv(raw: str, store_name: Optional[str] = None) -> StoreAudit:
     rank = {"Drop": 0, "Fix": 1, "Keep": 2}
     products.sort(key=lambda p: (rank.get(p.recommendation, 3), p.listing_score))
 
+    # Big catalogs: aggregates cover every product, but only ship the worst 200
+    # rows so the payload and table stay fast.
+    shown = products[:200]
+
     return StoreAudit(
         status="ok",
         store_name=store_name,
@@ -301,5 +322,5 @@ def audit_csv(raw: str, store_name: Optional[str] = None) -> StoreAudit:
         issue_breakdown=breakdown,
         price_stats=price_stats,
         inventory_stats=inventory_stats,
-        products=products,
+        products=shown,
     )

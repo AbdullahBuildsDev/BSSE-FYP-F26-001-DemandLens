@@ -25,6 +25,7 @@ import {
   Trash2,
   ArrowUpRight,
 } from "lucide-react";
+import * as XLSX from "xlsx";
 import { fetchAudit, type StoreAudit, type ProductAudit } from "@/lib/api";
 
 const SAMPLE_CSV = `Handle,Title,Body (HTML),Vendor,Type,Tags,Variant Price,Variant Compare At Price,Variant Inventory Qty,Image Src,SEO Title,SEO Description,Status
@@ -77,12 +78,49 @@ export function StoreAudit({ onApi }: { onApi?: (online: boolean) => void }) {
     }
   }
 
-  function onFile(f: File | undefined | null) {
+  function cleanName(name: string) {
+    return name.replace(/\.[^.]+$/, "");
+  }
+
+  function mdToCsv(md: string) {
+    // Best-effort: turn a markdown pipe-table into CSV (skip separator rows).
+    return md
+      .split(/\r?\n/)
+      .filter((l) => l.includes("|") && !/^\s*\|?[\s:|-]+\|?\s*$/.test(l))
+      .map((l) =>
+        l
+          .replace(/^\s*\|/, "")
+          .replace(/\|\s*$/, "")
+          .split("|")
+          .map((c) => c.trim())
+          .join(",")
+      )
+      .join("\n");
+  }
+
+  async function onFile(f: File | undefined | null) {
     if (!f) return;
     setFileName(f.name);
-    const reader = new FileReader();
-    reader.onload = () => runAudit(String(reader.result || ""), f.name.replace(/\.csv$/i, ""));
-    reader.readAsText(f);
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    try {
+      if (ext === "xlsx" || ext === "xls") {
+        const buf = await f.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+        const sheet = wb.Sheets["Products"] || wb.Sheets[wb.SheetNames[0]];
+        runAudit(XLSX.utils.sheet_to_csv(sheet), cleanName(f.name));
+      } else if (ext === "pdf" || ext === "doc" || ext === "docx") {
+        setData(null);
+        setError(
+          "PDF and Word aren't structured product exports, so there's nothing reliable to audit. Export your catalog as CSV or Excel (.xlsx) from Shopify, eBay or Walmart and upload that."
+        );
+      } else {
+        const text = await f.text();
+        runAudit(ext === "md" ? mdToCsv(text) : text, cleanName(f.name));
+      }
+    } catch {
+      setData(null);
+      setError("Couldn't read that file. Try a CSV or Excel (.xlsx) export.");
+    }
   }
 
   return (
@@ -123,12 +161,12 @@ export function StoreAudit({ onApi }: { onApi?: (online: boolean) => void }) {
         <div className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-teal-soft text-teal">
           <Upload className="size-6" />
         </div>
-        <p className="text-[15px] font-semibold text-ink">Drop your Shopify product CSV here</p>
-        <p className="mt-1 text-[13px] text-muted">or choose a file — we never store your catalog.</p>
+        <p className="text-[15px] font-semibold text-ink">Drop your product export here</p>
+        <p className="mt-1 text-[13px] text-muted">CSV, Excel (.xlsx), TSV or Markdown — Shopify, eBay or Walmart. We never store your catalog.</p>
         <input
           ref={fileRef}
           type="file"
-          accept=".csv,text/csv"
+          accept=".csv,.tsv,.txt,.md,.xlsx,.xls,text/csv"
           className="hidden"
           onChange={(e) => onFile(e.target.files?.[0])}
         />
@@ -137,7 +175,7 @@ export function StoreAudit({ onApi }: { onApi?: (online: boolean) => void }) {
             onClick={() => fileRef.current?.click()}
             className="rounded-[9px] bg-teal px-5 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-teal-dark"
           >
-            Choose CSV file
+            Choose file
           </button>
           <button
             onClick={() => {
@@ -262,7 +300,9 @@ function Report({ d }: { d: StoreAudit }) {
       <motion.div variants={item} className="col-span-12 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(20,18,33,0.05)]">
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <h3 className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">Product-by-product audit</h3>
-          <span className="text-[12px] text-faint">worst first</span>
+          <span className="text-[12px] text-faint">
+            {d.total_products > d.products.length ? `worst ${d.products.length} of ${d.total_products}` : "worst first"}
+          </span>
         </div>
         <div className="divide-y divide-line">
           {d.products.map((p) => (
