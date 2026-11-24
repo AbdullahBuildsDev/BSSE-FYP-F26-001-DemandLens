@@ -19,10 +19,10 @@ export type DemandResult = {
   matched_topic?: string | null;
 };
 
-// During the rebuild we reuse the existing live API (Cloudflare). Override with
-// NEXT_PUBLIC_API_BASE to point at a local/hosted backend later.
+// Live Python FastAPI backend (Render) — real Wikipedia signal + Supabase DB.
+// Override with NEXT_PUBLIC_API_BASE for local/other backends.
 export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE || "https://demandlens.pages.dev";
+  process.env.NEXT_PUBLIC_API_BASE || "https://demandlens-api-ol52.onrender.com";
 
 export async function fetchDemand(q: string): Promise<DemandResult> {
   const r = await fetch(`${API_BASE}/api/demand?q=${encodeURIComponent(q)}`);
