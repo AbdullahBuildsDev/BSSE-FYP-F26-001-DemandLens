@@ -25,7 +25,12 @@ class DemandResult(BaseModel):
     lifecycle_stage: Optional[str] = None    # Emerging / Growing / Peaking / Declining / Saturated
     trend_direction: Optional[str] = None    # Rising / Stable / Falling
     growth_rate_pct: Optional[float] = None
-    interest_series: List[int] = []          # weekly 0-100 popularity index (real)
+    interest_series: List[int] = []          # monthly 0-100 popularity index (real, ~24 mo)
+    month_labels: List[str] = []             # labels for interest_series, e.g. "Jan '25"
+    yoy_this: List[int] = []                 # last 12 months index (year-over-year chart)
+    yoy_last: List[int] = []                 # previous 12 months index (aligned)
+    seasonality: List[int] = []              # avg index per calendar month (Jan..Dec)
+    yoy_growth_pct: Optional[float] = None   # last-12 vs prev-12 months growth
     signal_breakdown: List[SignalBar] = []   # sub-signals behind the score
     reasoning: Optional[str] = None
 

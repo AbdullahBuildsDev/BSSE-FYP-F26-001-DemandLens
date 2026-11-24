@@ -4,18 +4,21 @@ Market-signal collection — REAL data only.
 Module 1 (Demand Radar) builds the search-interest signal from the
 **Wikipedia Pageviews API** (free, keyless, real public-interest data):
 
-    query  -> best-matching Wikipedia article  (MediaWiki opensearch)
-           -> daily pageviews, last 84 days     (Wikimedia Pageviews REST)
-           -> 12 weekly totals (real counts)
+    query  -> best-matching Wikipedia article   (MediaWiki search)
+           -> ~24 months of MONTHLY pageviews    (Wikimedia Pageviews REST)
            -> 0-100 popularity index (log-scaled)
+           -> trend / year-over-year / seasonality
 
-There is **no fake/sample fallback**. If a product has no Wikipedia article or
-too little traffic to be a real signal, we return `None` and the caller reports
-an honest "insufficient public signal" state instead of inventing a number.
+A longer window (2 years, monthly) is what makes the lifecycle stage, the
+growth read and the seasonality chart *real* — a 12-week window is flat for
+most established products. There is **no fake/sample fallback**: if a product
+has no Wikipedia article or too little traffic, we return None and the caller
+reports an honest "insufficient public signal" state.
 
-Results are cached on disk (24h) so repeat queries are instant and we stay well
-under Wikimedia's rate limits.
+Results are cached on disk (24h) so repeat queries are instant and we stay
+well under Wikimedia's rate limits.
 """
+import calendar
 import hashlib
 import json
 import math
@@ -24,7 +27,7 @@ import ssl
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
 # Verified TLS context. Prefer certifi's CA bundle (fixes macOS python.org
@@ -41,15 +44,20 @@ _UA = (
     "contact: demandlens.fyp@example.com) python-urllib"
 )
 
-# Calibration: ~100k weekly pageviews maps to index ~100 (log scale).
-# Documented constant so the popularity index is reproducible and defensible.
-_REF_WEEKLY_VIEWS = 100_000.0
+# Calibration (log scale). Absolute: ~400k monthly views -> index ~100.
+# Share: article's views per billion of en.wikipedia traffic -> index ~100.
+_REF_MONTHLY_VIEWS = 400_000.0
+_REF_SHARE_PB = 60_000.0
+_TOTALS_KEY = "__en_wiki_totals__"
 
-# Below this total over 12 weeks we treat the signal as too weak to be real.
-_MIN_TOTAL_VIEWS = 120  # avg < ~10 views/week -> insufficient
+# How much history to pull, and the minimum traffic to count as a real signal.
+_MONTHS_HISTORY = 48
+_MIN_TOTAL_VIEWS = 2_000          # across the whole window
+_MIN_MONTHS = 6                   # need at least this many months of data
 
 _CACHE_DIR = os.path.join(os.path.dirname(__file__), "..", ".cache")
 _CACHE_TTL = 60 * 60 * 24  # 24 hours
+_CACHE_VER = "v4"          # bump to invalidate old-shape cache entries
 
 
 # --------------------------------------------------------------------------- #
@@ -65,7 +73,7 @@ def _http_get_json(url: str, timeout: int = 12):
 
 def _cache_path(key: str) -> str:
     os.makedirs(_CACHE_DIR, exist_ok=True)
-    h = hashlib.sha256(key.lower().strip().encode()).hexdigest()[:16]
+    h = hashlib.sha256((_CACHE_VER + "|" + key.lower().strip()).encode()).hexdigest()[:16]
     return os.path.join(_CACHE_DIR, f"wiki_{h}.json")
 
 
@@ -92,14 +100,7 @@ def _cache_put(key: str, value: dict) -> None:
 # Wikipedia resolution + pageviews
 # --------------------------------------------------------------------------- #
 def _resolve_article(query: str) -> Optional[str]:
-    """
-    Best-matching English Wikipedia article title for a query (or None).
-
-    Uses full-text search (list=search) so descriptive queries resolve to their
-    category article (e.g. "ergonomic office chair" -> "Office chair"); this also
-    gives automatic head-term normalisation. Falls back to prefix search.
-    """
-    # 1) Relevance full-text search — handles multi-word descriptive queries.
+    """Best-matching English Wikipedia article title for a query (or None)."""
     search_url = (
         "https://en.wikipedia.org/w/api.php?action=query&list=search&format=json"
         "&srlimit=1&srnamespace=0&srsearch=" + urllib.parse.quote(query)
@@ -112,7 +113,6 @@ def _resolve_article(query: str) -> Optional[str]:
     except Exception:
         pass
 
-    # 2) Fallback: prefix/opensearch.
     os_url = (
         "https://en.wikipedia.org/w/api.php?action=opensearch&format=json"
         "&limit=1&redirects=resolve&search=" + urllib.parse.quote(query)
@@ -125,70 +125,102 @@ def _resolve_article(query: str) -> Optional[str]:
         return None
 
 
-def _fetch_daily_pageviews(article: str) -> Optional[List[Tuple[str, int]]]:
-    """List of (YYYYMMDD, views) for the article over the last 84 days, or None."""
-    end = datetime.now(timezone.utc).date() - timedelta(days=1)
-    start = end - timedelta(days=83)  # 84 days == 12 weeks
+def _months_back(d: date, m: int) -> date:
+    y, mo = d.year, d.month - m
+    while mo <= 0:
+        mo += 12
+        y -= 1
+    return date(y, mo, 1)
+
+
+def _fetch_monthly_pageviews(article: str) -> Optional[List[Tuple[str, int]]]:
+    """List of ('YYYYMM', views) monthly totals over ~24 months, or None."""
+    end = date.today().replace(day=1)                 # first of current month
+    start = _months_back(end, _MONTHS_HISTORY + 1)
     art = urllib.parse.quote(article.replace(" ", "_"), safe="")
     url = (
         "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/"
         "en.wikipedia/all-access/user/"
-        f"{art}/daily/{start.strftime('%Y%m%d')}/{end.strftime('%Y%m%d')}"
+        f"{art}/monthly/{start.strftime('%Y%m%d')}/{end.strftime('%Y%m%d')}"
     )
     try:
         data = _http_get_json(url)
         items = data.get("items", []) if isinstance(data, dict) else []
         if not items:
             return None
-        return [(it["timestamp"][:8], int(it["views"])) for it in items]
+        return [(it["timestamp"][:6], int(it["views"])) for it in items]
     except Exception:
         return None
 
 
-def _weekly_buckets(daily: List[Tuple[str, int]], weeks: int = 12) -> List[int]:
-    """Aggregate daily views into `weeks` consecutive 7-day totals (real counts)."""
-    by_day: Dict[str, int] = {}
-    for day, views in daily:
-        by_day[day] = by_day.get(day, 0) + views
-    days = sorted(by_day.keys())
-    if not days:
-        return [0] * weeks
-    start = datetime.strptime(days[0], "%Y%m%d").date()
-    buckets = [0] * weeks
-    for day, views in by_day.items():
-        wi = (datetime.strptime(day, "%Y%m%d").date() - start).days // 7
-        if 0 <= wi < weeks:
-            buckets[wi] += views
-    return buckets
+def _to_index(views: int) -> int:
+    """Map one month's pageviews to a 0-100 popularity index (log-scaled)."""
+    denom = math.log10(_REF_MONTHLY_VIEWS)
+    idx = (math.log10(views + 1) / denom) * 100.0
+    return int(max(0, min(100, round(idx))))
 
 
-def _to_index(weekly_views: List[int]) -> List[int]:
-    """Map real weekly pageviews to a 0-100 popularity index (log-scaled)."""
-    denom = math.log10(_REF_WEEKLY_VIEWS)
-    out: List[int] = []
-    for v in weekly_views:
-        idx = (math.log10(v + 1) / denom) * 100.0
-        out.append(int(max(0, min(100, round(idx)))))
-    return out
+def _to_index_share(share_pb: float) -> int:
+    """Index from the article's share of total traffic (views per billion)."""
+    denom = math.log10(_REF_SHARE_PB)
+    idx = (math.log10(share_pb + 1) / denom) * 100.0
+    return int(max(0, min(100, round(idx))))
+
+
+def _fetch_total_monthly() -> Dict[str, int]:
+    """Total en.wikipedia monthly pageviews ({'YYYYMM': views}); cached globally.
+
+    Dividing an article's views by this removes Wikipedia's platform-wide
+    traffic drift, so the signal reflects *relative* interest over time.
+    """
+    cached = _cache_get(_TOTALS_KEY)
+    if cached and cached.get("totals"):
+        return {k: int(v) for k, v in cached["totals"].items()}
+    end = date.today().replace(day=1)
+    start = _months_back(end, _MONTHS_HISTORY + 2)
+    url = (
+        "https://wikimedia.org/api/rest_v1/metrics/pageviews/aggregate/"
+        "en.wikipedia/all-access/user/monthly/"
+        f"{start.strftime('%Y%m%d')}/{end.strftime('%Y%m%d')}"
+    )
+    try:
+        data = _http_get_json(url)
+        items = data.get("items", []) if isinstance(data, dict) else []
+        totals = {it["timestamp"][:6]: int(it["views"]) for it in items}
+        if totals:
+            _cache_put(_TOTALS_KEY, {"totals": totals})
+        return totals
+    except Exception:
+        return {}
+
+
+def _month_label(yyyymm: str) -> str:
+    y, m = int(yyyymm[:4]), int(yyyymm[4:6])
+    return f"{calendar.month_abbr[m]} '{str(y)[2:]}"
 
 
 # --------------------------------------------------------------------------- #
 # Public API
 # --------------------------------------------------------------------------- #
-def get_interest_series(query: str, n: int = 12) -> Tuple[Optional[List[int]], str, dict]:
+def get_demand_signal(query: str) -> Tuple[Optional[dict], str, dict]:
     """
-    Return (series | None, source, meta).
+    Return (signal | None, source, meta).
 
-    source == "wikipedia_pageviews"  -> `series` is a real 0-100 index (len n).
-    source == "insufficient_data"    -> `series` is None (no fake fallback).
-    `meta` carries the resolved article, total/avg views, or the reason.
+    `signal` (when source == "wikipedia_pageviews") is a dict:
+        article            resolved Wikipedia title
+        monthly_views      raw monthly pageviews (chronological)
+        monthly_index      0-100 index per month (chronological)
+        month_labels       e.g. ["Dec '24", "Jan '25", ...]
+        yoy_this / yoy_last  last-12 vs previous-12 monthly index (aligned)
+        seasonality        avg index per calendar month (Jan..Dec)
+        total_views, avg_monthly_views, months
     """
     key = query.lower().strip()
 
     cached = _cache_get(key)
     if cached is not None:
         if cached.get("source") == "wikipedia_pageviews":
-            return cached["series"], "wikipedia_pageviews", cached.get("meta", {})
+            return cached["signal"], "wikipedia_pageviews", cached.get("meta", {})
         return None, "insufficient_data", cached.get("meta", {})
 
     article = _resolve_article(query)
@@ -197,20 +229,68 @@ def get_interest_series(query: str, n: int = 12) -> Tuple[Optional[List[int]], s
         _cache_put(key, {"source": "insufficient_data", "meta": meta})
         return None, "insufficient_data", meta
 
-    daily = _fetch_daily_pageviews(article)
-    if not daily:
+    monthly = _fetch_monthly_pageviews(article)
+    if not monthly or len(monthly) < _MIN_MONTHS:
         meta = {"reason": "no_pageviews", "article": article}
         _cache_put(key, {"source": "insufficient_data", "meta": meta})
         return None, "insufficient_data", meta
 
-    weekly = _weekly_buckets(daily, weeks=n)
-    total = sum(weekly)
+    # Drop the most recent month if it is clearly partial (<40% of the prior
+    # month) so an incomplete current month doesn't look like a crash.
+    if len(monthly) >= 2 and monthly[-1][1] < 0.4 * max(1, monthly[-2][1]):
+        monthly = monthly[:-1]
+
+    months = [ym for ym, _ in monthly]
+    views = [v for _, v in monthly]
+    total = sum(views)
     if total < _MIN_TOTAL_VIEWS:
         meta = {"reason": "too_low", "article": article, "total_views": total}
         _cache_put(key, {"source": "insufficient_data", "meta": meta})
         return None, "insufficient_data", meta
 
-    series = _to_index(weekly)
-    meta = {"article": article, "total_views": total, "avg_weekly": round(total / n)}
-    _cache_put(key, {"source": "wikipedia_pageviews", "series": series, "meta": meta})
-    return series, "wikipedia_pageviews", meta
+    # Index = share of total en.wikipedia traffic (drift-free). Fall back to the
+    # absolute log index only if the totals feed is unavailable.
+    totals = _fetch_total_monthly()
+    if totals and all(totals.get(ym, 0) > 0 for ym in months):
+        index = [_to_index_share(v / totals[ym] * 1e9) for ym, v in zip(months, views)]
+    else:
+        index = [_to_index(v) for v in views]
+
+    # Year-over-year: align the last 12 months against the previous 12.
+    yoy_this = index[-12:] if len(index) >= 12 else index[:]
+    yoy_last = index[-24:-12] if len(index) >= 24 else []
+
+    # Seasonality: average index per calendar month (1..12).
+    by_cal: Dict[int, List[int]] = {}
+    for ym, idx in zip(months, index):
+        cm = int(ym[4:6])
+        by_cal.setdefault(cm, []).append(idx)
+    seasonality = [
+        int(round(sum(by_cal[m]) / len(by_cal[m]))) if by_cal.get(m) else 0
+        for m in range(1, 13)
+    ]
+
+    signal = {
+        "article": article,
+        "monthly_views": views,
+        "monthly_index": index,
+        "month_labels": [_month_label(m) for m in months],
+        "yoy_this": yoy_this,
+        "yoy_last": yoy_last,
+        "seasonality": seasonality,
+        "total_views": total,
+        "avg_monthly_views": round(total / len(views)),
+        "months": len(views),
+    }
+    meta = {"article": article, "total_views": total, "months": len(views)}
+    _cache_put(key, {"source": "wikipedia_pageviews", "signal": signal, "meta": meta})
+    return signal, "wikipedia_pageviews", meta
+
+
+def get_interest_series(query: str, n: int = 12) -> Tuple[Optional[List[int]], str, dict]:
+    """Back-compat shim: returns the recent `n`-month 0-100 index (or None)."""
+    signal, source, meta = get_demand_signal(query)
+    if signal is None:
+        return None, source, meta
+    idx = signal["monthly_index"][-n:]
+    return idx, "wikipedia_pageviews", meta

@@ -10,7 +10,7 @@ import urllib.parse
 
 from . import db, scoring
 from .models import DemandResult, EvidenceLink, SignalBar
-from .signals import get_interest_series
+from .signals import get_demand_signal
 
 
 def _verdict(score: int, stage: str) -> str:
@@ -76,51 +76,42 @@ def _insufficient(query: str, meta: dict) -> DemandResult:
 
 def analyze_demand(query: str) -> DemandResult:
     query = query.strip()
-    series, source, meta = get_interest_series(query)
+    signal, source, meta = get_demand_signal(query)
 
     # No real signal -> honest result, never a sample number.
-    if series is None:
+    if signal is None:
         result = _insufficient(query, meta)
         db.save_analysis(result.model_dump())
         return result
 
-    score = scoring.demand_score(series)
+    monthly_idx = signal["monthly_index"]
+    monthly_views = signal["monthly_views"]
 
-    # Module 2 — Lifecycle Classifier: trained ML model when available,
-    # otherwise the rule-based stage. Both run on the real series.
-    stage = scoring.lifecycle_stage(series)
-    try:
-        from ml.predict import predict_stage
-        ml = predict_stage(series)
-        if ml:
-            stage = ml["stage"]
-    except Exception:
-        pass
-
-    direction = scoring.trend_direction(series)
-    growth = scoring.growth_rate(series)
+    score = scoring.demand_score(monthly_idx)
+    yoy = scoring.index_yoy_pct(monthly_idx)             # drift-robust YoY on the index
+    stage = scoring.classify_lifecycle(monthly_idx, yoy)  # real lifecycle from 24-mo trend
+    direction = scoring.trend_direction(monthly_idx)
     verdict = _verdict(score, stage)
 
-    # Sub-signals behind the score (all derived from the real series).
-    level = scoring.recent_level(series)
-    momentum = max(0.0, min(100.0, 50 + scoring.trend_slope(series) * 8))
-    stability = max(0.0, min(100.0, 100 - (max(series) - min(series))))
+    # Sub-signals behind the score (all derived from the real 24-month series).
+    level = scoring.recent_level(monthly_idx)
+    momentum = max(0.0, min(100.0, 50 + yoy))            # YoY-based momentum
+    rng = (max(monthly_idx) - min(monthly_idx)) if monthly_idx else 0
+    consistency = max(0.0, min(100.0, 100 - rng))
     breakdown = [
-        SignalBar(name="Public interest", value=int(round(level))),
-        SignalBar(name="Momentum", value=int(round(momentum))),
-        SignalBar(name="Stability", value=int(round(stability))),
+        SignalBar(name="Interest level", value=int(round(level))),
+        SignalBar(name="12-mo momentum", value=int(round(momentum))),
+        SignalBar(name="Consistency", value=int(round(consistency))),
     ]
 
-    # Single real source today (Wikipedia). High confidence is reserved for when
-    # eBay / Meta Ad Library corroboration is added.
-    confidence = "medium"
-    article = meta.get("article", query)
-    sign = "+" if growth >= 0 else ""
+    # Confidence now reflects real data volume + history length (not hardcoded).
+    confidence = scoring.confidence_level(signal["avg_monthly_views"], signal["months"])
+    article = signal["article"]
+    sign = "+" if yoy >= 0 else ""
     reasoning = (
-        f'"{query}" shows a {direction.lower()} interest trend '
-        f"({sign}{growth}% across the window) and sits in the "
-        f"{stage.lower()} stage. Demand score {score}/100 → {verdict}. "
-        f'(signal: Wikipedia pageviews for "{article}")'
+        f'"{query}" maps to Wikipedia "{article}". Over ~24 months its public '
+        f"interest is {direction.lower()} ({sign}{yoy}% year-over-year), placing "
+        f"it in the {stage.lower()} stage. Demand score {score}/100 → {verdict}."
     )
 
     result = DemandResult(
@@ -130,8 +121,13 @@ def analyze_demand(query: str) -> DemandResult:
         verdict=verdict,
         lifecycle_stage=stage,
         trend_direction=direction,
-        growth_rate_pct=growth,
-        interest_series=series,
+        growth_rate_pct=yoy,
+        interest_series=monthly_idx,
+        month_labels=signal["month_labels"],
+        yoy_this=signal["yoy_this"],
+        yoy_last=signal["yoy_last"],
+        seasonality=signal["seasonality"],
+        yoy_growth_pct=yoy,
         signal_breakdown=breakdown,
         reasoning=reasoning,
         confidence=confidence,

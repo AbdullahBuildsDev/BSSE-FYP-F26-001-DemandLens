@@ -5,6 +5,18 @@ import { AnimatePresence, motion, type Variants } from "framer-motion";
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
+  Cell,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -216,13 +228,38 @@ function NoSignal({ d }: { d: DemandResult }) {
 
 function Report({ d }: { d: DemandResult }) {
   const stageIdx = LIFECYCLE.indexOf(d.lifecycle_stage);
-  const chart = d.interest_series.map((v, i) => ({ w: `W${i + 1}`, v }));
+  const labels =
+    d.month_labels && d.month_labels.length === d.interest_series.length
+      ? d.month_labels
+      : d.interest_series.map((_, i) => `M${i + 1}`);
+  const trend = d.interest_series.map((v, i) => ({ m: labels[i], v }));
+
+  const MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const hasYoY = (d.yoy_this?.length ?? 0) === 12 && (d.yoy_last?.length ?? 0) === 12;
+  const yoyLabels = labels.slice(-12).map((l) => l.split(" ")[0]);
+  const yoy = hasYoY
+    ? d.yoy_this!.map((v, i) => ({ m: yoyLabels[i] ?? `M${i + 1}`, cur: v, prev: d.yoy_last![i] }))
+    : [];
+
+  const season = (d.seasonality ?? []).map((v, i) => ({ m: MONTHS3[i], v }));
+  const hasSeason = season.some((s) => s.v > 0);
+  const bestIdx = hasSeason
+    ? season.reduce((bi, cur, i, arr) => (cur.v > arr[bi].v ? i : bi), 0)
+    : -1;
+
+  const sb = Object.fromEntries(d.signal_breakdown.map((b) => [b.name, b.value]));
+  const seasVals = season.map((s) => s.v);
+  const seasLift = seasVals.length ? Math.min(100, (Math.max(...seasVals) - Math.min(...seasVals)) * 2) : 0;
+  const radar = [
+    { k: "Interest", v: sb["Interest level"] ?? d.demand_score },
+    { k: "Momentum", v: sb["12-mo momentum"] ?? 50 },
+    { k: "Consistency", v: sb["Consistency"] ?? 50 },
+    { k: "Seasonal lift", v: seasLift },
+    { k: "Longevity", v: Math.min(100, Math.round((d.interest_series.length / 48) * 100)) },
+  ];
+
   const src =
-    d.data_source === "google_trends"
-      ? "Google Trends (live)"
-      : d.data_source === "wikipedia_interest"
-        ? "Wikipedia interest (live)"
-        : "sample data";
+    d.data_source === "wikipedia_interest" ? "Wikipedia pageviews (live)" : d.data_source;
 
   return (
     <motion.div
@@ -243,7 +280,7 @@ function Report({ d }: { d: DemandResult }) {
             <span className="rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-extrabold tracking-wide">{d.verdict}</span>
             <span className="rounded-full bg-white/[0.16] px-2.5 py-1 text-[12.5px] font-bold">
               {d.growth_rate_pct > 0 ? "+" : ""}
-              {d.growth_rate_pct}% growth
+              {d.growth_rate_pct}% YoY
             </span>
           </div>
           <p className="mt-2 max-w-[70ch] text-[13.5px]/[1.5] opacity-95">{d.reasoning}</p>
@@ -252,54 +289,95 @@ function Report({ d }: { d: DemandResult }) {
 
       {/* KPI tiles */}
       <Kpi icon={Gauge} k="Demand score" v={`${d.demand_score}`} sub="/100 · weighted" />
-      <Kpi icon={Activity} k="Lifecycle" v={d.lifecycle_stage} sub="ML-classified" />
+      <Kpi icon={Activity} k="Lifecycle" v={d.lifecycle_stage} sub="48-mo trend" />
       <Kpi icon={TrendingUp} k="Trend" v={d.trend_direction} sub="interest direction" />
-      <Kpi icon={Percent} k="Growth" v={`${d.growth_rate_pct > 0 ? "+" : ""}${d.growth_rate_pct}%`} sub="over the window" accent={d.growth_rate_pct >= 0} />
+      <Kpi icon={Percent} k="YoY growth" v={`${d.growth_rate_pct > 0 ? "+" : ""}${d.growth_rate_pct}%`} sub="vs last year" accent={d.growth_rate_pct >= 0} />
 
-      {/* chart */}
+      {/* chart — 24-month interest trend */}
       <motion.div variants={item} className="col-span-8 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]">
-        <h3 className="mb-3.5 text-[12.5px] font-semibold uppercase tracking-wide text-muted">Search interest — last 12 weeks</h3>
+        <h3 className="mb-3.5 text-[12.5px] font-semibold uppercase tracking-wide text-muted">Public interest — last {d.interest_series.length} months</h3>
         <div className="h-[250px]">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chart} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
+            <AreaChart data={trend} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#0d9488" stopOpacity={0.26} />
                   <stop offset="100%" stopColor="#0d9488" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <XAxis dataKey="w" tick={{ fill: "#93a1b5", fontSize: 12 }} axisLine={false} tickLine={false} />
-              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fill: "#93a1b5", fontSize: 12 }} axisLine={false} tickLine={false} width={38} />
+              <CartesianGrid vertical={false} stroke="#eef2f7" />
+              <XAxis dataKey="m" tick={{ fill: "#93a1b5", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={28} />
+              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fill: "#93a1b5", fontSize: 12 }} axisLine={false} tickLine={false} width={34} />
               <Tooltip
                 contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }}
                 labelStyle={{ color: "#93a1b5" }}
               />
-              <Area type="monotone" dataKey="v" stroke="#0d9488" strokeWidth={2.5} fill="url(#g)" />
+              <Area type="monotone" dataKey="v" name="Interest" stroke="#0d9488" strokeWidth={2.5} fill="url(#g)" />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </motion.div>
 
-      {/* signal breakdown */}
+      {/* signal profile (radar — all angles at once) */}
       <motion.div variants={item} className="col-span-4 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]">
-        <h3 className="mb-4 text-[12.5px] font-semibold uppercase tracking-wide text-muted">Signal breakdown</h3>
-        <div className="flex flex-col gap-4">
-          {d.signal_breakdown.map((b) => (
-            <div key={b.name}>
-              <div className="mb-1.5 flex justify-between text-[13px]">
-                <span>{b.name}</span>
-                <b className="font-bold">{b.value}</b>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-                <motion.span
-                  initial={{ width: 0 }}
-                  animate={{ width: `${b.value}%` }}
-                  transition={{ duration: 0.7, ease: "easeOut" }}
-                  className="block h-full rounded-full bg-gradient-to-r from-teal to-[#14b8a6]"
-                />
-              </div>
-            </div>
-          ))}
+        <h3 className="mb-2 text-[12.5px] font-semibold uppercase tracking-wide text-muted">Signal profile</h3>
+        <div className="h-[244px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <RadarChart data={radar} outerRadius="72%">
+              <PolarGrid stroke="#e2e8f0" />
+              <PolarAngleAxis dataKey="k" tick={{ fill: "#64748b", fontSize: 11 }} />
+              <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+              <Radar name="Score" dataKey="v" stroke="#0d9488" fill="#0d9488" fillOpacity={0.25} strokeWidth={2} />
+              <Tooltip contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }} />
+            </RadarChart>
+          </ResponsiveContainer>
+        </div>
+      </motion.div>
+
+      {/* year over year */}
+      <motion.div variants={item} className="col-span-6 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]">
+        <h3 className="mb-3.5 text-[12.5px] font-semibold uppercase tracking-wide text-muted">Year over year</h3>
+        {hasYoY ? (
+          <div className="h-[216px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={yoy} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
+                <CartesianGrid vertical={false} stroke="#eef2f7" />
+                <XAxis dataKey="m" tick={{ fill: "#93a1b5", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={10} />
+                <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fill: "#93a1b5", fontSize: 12 }} axisLine={false} tickLine={false} width={34} />
+                <Tooltip contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }} labelStyle={{ color: "#93a1b5" }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Line type="monotone" dataKey="prev" name="Last year" stroke="#94a3b8" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="cur" name="This year" stroke="#0d9488" strokeWidth={2.5} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <div className="grid h-[216px] place-items-center text-center text-[13px] text-muted">
+            <p className="max-w-[34ch]">Not enough history yet for a year-over-year view (needs ~24 months of data).</p>
+          </div>
+        )}
+      </motion.div>
+
+      {/* seasonality */}
+      <motion.div variants={item} className="col-span-6 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]">
+        <h3 className="mb-1 text-[12.5px] font-semibold uppercase tracking-wide text-muted">Seasonality — best months</h3>
+        <p className="mb-2.5 text-[12px] text-faint">
+          {bestIdx >= 0 ? `Interest usually peaks around ${MONTHS3[bestIdx]}.` : "Average interest by calendar month."}
+        </p>
+        <div className="h-[186px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={season} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="#eef2f7" />
+              <XAxis dataKey="m" tick={{ fill: "#93a1b5", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} />
+              <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tick={{ fill: "#93a1b5", fontSize: 12 }} axisLine={false} tickLine={false} width={34} />
+              <Tooltip cursor={{ fill: "rgba(13,148,136,0.06)" }} contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }} labelStyle={{ color: "#93a1b5" }} />
+              <Bar dataKey="v" name="Interest" radius={[4, 4, 0, 0]}>
+                {season.map((_, i) => (
+                  <Cell key={i} fill={i === bestIdx ? "#0d9488" : "#cbd5e1"} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
         </div>
       </motion.div>
 

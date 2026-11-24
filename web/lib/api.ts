@@ -11,6 +11,11 @@ export type DemandResult = {
   trend_direction: string;
   growth_rate_pct: number;
   interest_series: number[];
+  month_labels?: string[];
+  yoy_this?: number[];
+  yoy_last?: number[];
+  seasonality?: number[];
+  yoy_growth_pct?: number | null;
   signal_breakdown: SignalBar[];
   reasoning: string;
   confidence: "high" | "medium" | "low" | "none";
