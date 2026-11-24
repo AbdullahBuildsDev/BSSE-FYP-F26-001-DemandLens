@@ -12,11 +12,13 @@ import {
   ChevronDown,
 } from "lucide-react";
 
-type Item = { label: string; icon: React.ElementType; active?: boolean; soon?: boolean };
+export type View = "demand" | "audit";
+
+type Item = { label: string; icon: React.ElementType; view?: View; soon?: boolean };
 
 const INTEL: Item[] = [
-  { label: "Demand Research", icon: Radar, active: true },
-  { label: "Store Audit", icon: Store, soon: true },
+  { label: "Demand Research", icon: Radar, view: "demand" },
+  { label: "Store Audit", icon: Store, view: "audit" },
   { label: "Trending", icon: TrendingUp, soon: true },
   { label: "Sourcing", icon: ArrowLeftRight, soon: true },
   { label: "Product Improvement", icon: Sparkles, soon: true },
@@ -26,18 +28,30 @@ const WORKSPACE: Item[] = [
   { label: "Settings", icon: Settings, soon: true },
 ];
 
-function NavItem({ item, i }: { item: Item; i: number }) {
+function NavItem({
+  item,
+  i,
+  active,
+  onSelect,
+}: {
+  item: Item;
+  i: number;
+  active: boolean;
+  onSelect?: (v: View) => void;
+}) {
   const Icon = item.icon;
   return (
     <motion.button
       initial={{ opacity: 0, x: -8 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: 0.03 * i, duration: 0.25 }}
+      onClick={() => item.view && onSelect?.(item.view)}
+      disabled={!item.view}
       className={`group flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium transition-colors ${
-        item.active
-          ? "bg-teal text-white shadow-[0_6px_16px_rgba(13,148,136,0.3)]"
+        active
+          ? "bg-teal text-white shadow-[0_6px_16px_rgba(124,58,237,0.35)]"
           : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
-      }`}
+      } ${item.soon ? "cursor-not-allowed" : ""}`}
     >
       <Icon className="size-[18px] shrink-0 opacity-90" strokeWidth={2} />
       <span className="truncate">{item.label}</span>
@@ -50,7 +64,7 @@ function NavItem({ item, i }: { item: Item; i: number }) {
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ active, onSelect }: { active: View; onSelect?: (v: View) => void }) {
   return (
     <aside className="flex h-screen w-[258px] shrink-0 flex-col bg-navy px-3.5 py-5 text-slate-300">
       {/* brand */}
@@ -78,13 +92,13 @@ export function Sidebar() {
           Intelligence
         </p>
         {INTEL.map((it, i) => (
-          <NavItem key={it.label} item={it} i={i} />
+          <NavItem key={it.label} item={it} i={i} active={it.view === active} onSelect={onSelect} />
         ))}
         <p className="px-2.5 pb-1.5 pt-3.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
           Workspace
         </p>
         {WORKSPACE.map((it, i) => (
-          <NavItem key={it.label} item={it} i={i + INTEL.length} />
+          <NavItem key={it.label} item={it} i={i + INTEL.length} active={false} onSelect={onSelect} />
         ))}
       </nav>
 

@@ -28,7 +28,7 @@ import { fetchDemand, pingHealth, LIFECYCLE, type DemandResult } from "@/lib/api
 const EXAMPLES = ["ergonomic office chair", "fidget spinner", "wireless headphones", "LED strip lights"];
 
 const verdictBg: Record<string, string> = {
-  GO: "from-teal to-[#0b6f67]",
+  GO: "from-teal to-[#6d28d9]",
   WATCH: "from-[#c9820a] to-[#9c6608]",
   AVOID: "from-[#d1453b] to-[#a6332b]",
 };
@@ -332,8 +332,8 @@ function Report({ d }: { d: DemandResult }) {
             <AreaChart data={trend} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0d9488" stopOpacity={0.26} />
-                  <stop offset="100%" stopColor="#0d9488" stopOpacity={0} />
+                  <stop offset="0%" stopColor="#7c3aed" stopOpacity={0.26} />
+                  <stop offset="100%" stopColor="#7c3aed" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} stroke="#eef2f7" />
@@ -343,7 +343,7 @@ function Report({ d }: { d: DemandResult }) {
                 contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }}
                 labelStyle={{ color: "#93a1b5" }}
               />
-              <Area type="monotone" dataKey="v" name="Interest" stroke="#0d9488" strokeWidth={2.5} fill="url(#g)" />
+              <Area type="monotone" dataKey="v" name="Interest" stroke="#7c3aed" strokeWidth={2.5} fill="url(#g)" />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -358,7 +358,7 @@ function Report({ d }: { d: DemandResult }) {
               <PolarGrid stroke="#e2e8f0" />
               <PolarAngleAxis dataKey="k" tick={{ fill: "#64748b", fontSize: 11 }} />
               <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-              <Radar name="Score" dataKey="v" stroke="#0d9488" fill="#0d9488" fillOpacity={0.25} strokeWidth={2} />
+              <Radar name="Score" dataKey="v" stroke="#7c3aed" fill="#7c3aed" fillOpacity={0.25} strokeWidth={2} />
               <Tooltip contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }} />
             </RadarChart>
           </ResponsiveContainer>
@@ -378,7 +378,7 @@ function Report({ d }: { d: DemandResult }) {
                 <Tooltip contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }} labelStyle={{ color: "#93a1b5" }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Line type="monotone" dataKey="prev" name="Last year" stroke="#94a3b8" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="cur" name="This year" stroke="#0d9488" strokeWidth={2.5} dot={false} />
+                <Line type="monotone" dataKey="cur" name="This year" stroke="#7c3aed" strokeWidth={2.5} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -401,10 +401,10 @@ function Report({ d }: { d: DemandResult }) {
               <CartesianGrid vertical={false} stroke="#eef2f7" />
               <XAxis dataKey="m" tick={{ fill: "#93a1b5", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} />
               <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tick={{ fill: "#93a1b5", fontSize: 12 }} axisLine={false} tickLine={false} width={34} />
-              <Tooltip cursor={{ fill: "rgba(13,148,136,0.06)" }} contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }} labelStyle={{ color: "#93a1b5" }} />
+              <Tooltip cursor={{ fill: "rgba(124,58,237,0.07)" }} contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }} labelStyle={{ color: "#93a1b5" }} />
               <Bar dataKey="v" name="Interest" radius={[4, 4, 0, 0]}>
                 {season.map((_, i) => (
-                  <Cell key={i} fill={i === bestIdx ? "#0d9488" : "#cbd5e1"} />
+                  <Cell key={i} fill={i === bestIdx ? "#7c3aed" : "#cbd5e1"} />
                 ))}
               </Bar>
             </BarChart>

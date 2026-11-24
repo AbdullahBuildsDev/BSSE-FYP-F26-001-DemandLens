@@ -45,6 +45,44 @@ export async function fetchDemand(q: string): Promise<DemandResult> {
   return r.json();
 }
 
+// ---- Service 2: Store Audit ----
+export type AuditIssue = { field: string; severity: "high" | "medium" | "low"; message: string };
+export type ProductAudit = {
+  handle: string;
+  title: string;
+  price?: number | null;
+  compare_at?: number | null;
+  inventory?: number | null;
+  images: number;
+  listing_score: number;
+  recommendation: "Keep" | "Fix" | "Drop";
+  issues: AuditIssue[];
+};
+export type StoreAudit = {
+  status: "ok" | "error";
+  message?: string | null;
+  store_name?: string | null;
+  store_health: number;
+  total_products: number;
+  counts: Record<string, number>;
+  avg_listing_score: number;
+  issue_breakdown: SignalBar[];
+  price_stats: { min?: number | null; max?: number | null; avg?: number | null; missing?: number };
+  inventory_stats: { in_stock?: number; out_of_stock?: number; total_units?: number };
+  products: ProductAudit[];
+};
+
+export async function fetchAudit(csv: string, store?: string): Promise<StoreAudit> {
+  const qs = store ? `?store=${encodeURIComponent(store)}` : "";
+  const r = await fetch(`${API_BASE}/api/audit${qs}`, {
+    method: "POST",
+    headers: { "Content-Type": "text/csv" },
+    body: csv,
+  });
+  if (!r.ok) throw new Error(`API ${r.status}`);
+  return r.json();
+}
+
 export async function pingHealth(): Promise<boolean> {
   try {
     const r = await fetch(`${API_BASE}/health`);

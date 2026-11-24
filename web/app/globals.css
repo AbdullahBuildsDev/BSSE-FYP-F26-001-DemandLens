@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
 @theme {
-  /* brand palette */
-  --color-teal: #0d9488;
-  --color-teal-dark: #0b7c72;
-  --color-teal-soft: #e6f5f1;
-  --color-navy: #0f172a;
-  --color-navy-2: #1b2537;
-  --color-slate: #17233a;
-  --color-ink: #0f1b2d;
-  --color-muted: #5b6b82;
-  --color-faint: #93a1b5;
-  --color-line: #e6eaf0;
-  --color-bg: #f5f7fa;
+  /* brand palette — Render-style: white canvas, purple accent, near-black nav */
+  --color-teal: #7c3aed;        /* primary accent (purple) */
+  --color-teal-dark: #6d28d9;
+  --color-teal-soft: #efeafe;
+  --color-navy: #0b0b12;        /* near-black sidebar */
+  --color-navy-2: #15131f;
+  --color-slate: #1a1726;
+  --color-ink: #141221;
+  --color-muted: #5f5b70;
+  --color-faint: #9b96ad;
+  --color-line: #ebe8f3;        /* soft purple-tinted hairline */
+  --color-bg: #ffffff;          /* white background */
   --color-surface: #ffffff;
-  --color-surface-2: #f1f4f8;
-  --color-go: #0d9488;
-  --color-watch: #c9820a;
-  --color-avoid: #d1453b;
+  --color-surface-2: #f6f4fb;
+  --color-go: #16a34a;          /* Keep / positive = green */
+  --color-watch: #c9820a;       /* Fix = amber */
+  --color-avoid: #e0443b;       /* Drop = red */
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
