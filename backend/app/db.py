@@ -126,6 +126,38 @@ def save_analysis(result: dict) -> Optional[int]:
         return None
 
 
+def cached_insight(query: str) -> Optional[dict]:
+    """Return a previously-generated Gemini ai_insight for this query, if any.
+
+    Free-tier Gemini has a limited daily/per-minute quota. Since every analysis
+    is persisted with its ai_insight, we can reuse a prior one for the same query
+    instead of spending quota again — so repeat searches always show the card.
+    """
+    try:
+        q = (query or "").strip().lower()
+        if not q:
+            return None
+        with _get_engine().connect() as conn:
+            rows = conn.execute(
+                select(analyses.c.result_json)
+                .where(func.lower(analyses.c.query) == q)
+                .order_by(desc(analyses.c.id))
+                .limit(5)
+            ).scalars().all()
+        for rj in rows:
+            try:
+                ins = json.loads(rj).get("ai_insight")
+            except Exception:
+                continue
+            # Only reuse a genuine Gemini insight (to save quota). Deterministic
+            # fallbacks are cheap to regenerate and must not block a later upgrade.
+            if ins and str(ins.get("model", "")).lower().startswith("gemini"):
+                return ins
+    except Exception:
+        return None
+    return None
+
+
 def recent_analyses(limit: int = 10) -> List[dict]:
     """Most recent analyses (newest first) for the history view."""
     try:

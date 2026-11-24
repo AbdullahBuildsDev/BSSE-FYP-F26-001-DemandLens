@@ -136,11 +136,17 @@ def analyze_demand(query: str) -> DemandResult:
         matched_topic=article,
     )
 
-    # Optional AI Analyst layer (Gemini) — additive, never blocks the result.
+    # AI Analyst card — always present, never fabricated, never blocks.
+    #   1. Reuse a cached Gemini insight for this query (saves free-tier quota).
+    #   2. Else try a fresh Gemini call (richer, natural-language read).
+    #   3. Else fall back to the deterministic analyst built from the real
+    #      signals — so the card always shows and is always grounded.
     try:
-        insight = ai.generate_insight(result.model_dump())
-        if insight:
-            result.ai_insight = AiInsight(**insight)
+        dump = result.model_dump()
+        insight = db.cached_insight(query) or ai.generate_insight(dump)
+        if not insight:
+            insight = ai.deterministic_insight(dump)
+        result.ai_insight = AiInsight(**insight)
     except Exception:
         pass
 
