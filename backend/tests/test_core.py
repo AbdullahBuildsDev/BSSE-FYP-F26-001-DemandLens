@@ -1,9 +1,9 @@
 """
 Offline unit tests for DemandLens Module 1 (no network needed).
 
-Covers the scoring math, the pageviews->index mapping, the database layer,
-and the demand verdict logic including the honest "insufficient_data" path.
-Run from backend/:  pytest -q
+Covers the scoring math, the pageviews->index mapping, the lifecycle
+classifier, the database layer, and the demand verdict logic including the
+honest "insufficient_data" path.  Run from backend/:  pytest -q
 """
 import app.demand as demand
 from app import db, scoring, signals
@@ -27,24 +27,31 @@ def test_direction_falling():
 
 
 # ----------------------- pageviews -> index ------------------------- #
-def test_to_index_zero_and_bounds():
-    idx = signals._to_index([0, 10, 1000, 100_000, 10_000_000])
-    assert idx[0] == 0
-    assert all(0 <= v <= 100 for v in idx)
-    # monotonic non-decreasing for non-decreasing views
-    assert idx == sorted(idx)
+def test_to_index_bounds():
+    assert signals._to_index(0) == 0
+    assert signals._to_index(10_000_000) == 100
+    assert 0 <= signals._to_index(1000) <= 100
+    assert signals._to_index(100) <= signals._to_index(100_000)
 
 
-def test_weekly_buckets_counts():
-    daily = [("2026010" + str(d), 5) for d in range(1, 8)]  # 7 days x 5 views
-    buckets = signals._weekly_buckets(daily, weeks=12)
-    assert buckets[0] == 35
-    assert sum(buckets) == 35
+def test_to_index_share_bounds():
+    assert signals._to_index_share(0) == 0
+    assert 0 <= signals._to_index_share(1000) <= 100
+
+
+# ----------------------- lifecycle classifier ----------------------- #
+def test_lifecycle_variety():
+    growing = list(range(30, 80, 2))          # steadily rising
+    declining = list(range(80, 30, -2))       # steadily falling
+    flat = [60] * 25                          # established / flat
+    assert scoring.classify_lifecycle(growing, scoring.index_yoy_pct(growing)) in (
+        "Growing", "Emerging", "Peaking")
+    assert scoring.classify_lifecycle(declining, scoring.index_yoy_pct(declining)) == "Declining"
+    assert scoring.classify_lifecycle(flat, scoring.index_yoy_pct(flat)) == "Saturated"
 
 
 # ------------------------------- db --------------------------------- #
 def test_db_roundtrip(tmp_path, monkeypatch):
-    # Point the DB at a throwaway SQLite file (same code path as Postgres in prod).
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'test.db'}")
     db.reset_engine()
     db.init_db()
@@ -62,11 +69,26 @@ def test_db_roundtrip(tmp_path, monkeypatch):
 
 
 # ---------------------- demand verdict layer ------------------------ #
+def _fake_signal(index):
+    return {
+        "article": "Test",
+        "monthly_views": [v * 100 for v in index],
+        "monthly_index": index,
+        "month_labels": [f"M{i}" for i in range(len(index))],
+        "yoy_this": index[-12:],
+        "yoy_last": index[-24:-12] if len(index) >= 24 else [],
+        "seasonality": [50] * 12,
+        "total_views": sum(v * 100 for v in index),
+        "avg_monthly_views": 50_000,
+        "months": len(index),
+    }
+
+
 def test_analyze_ok_path(monkeypatch):
-    rising = [10, 20, 30, 45, 55, 62, 70, 76, 82, 88, 92, 97]
+    rising = list(range(40, 90, 2))           # 25 rising points
     monkeypatch.setattr(
-        demand, "get_interest_series",
-        lambda q, n=12: (rising, "wikipedia_pageviews", {"article": "Test"}),
+        demand, "get_demand_signal",
+        lambda q: (_fake_signal(rising), "wikipedia_pageviews", {"article": "Test"}),
     )
     monkeypatch.setattr(demand.db, "save_analysis", lambda r: 1)
     res = demand.analyze_demand("test product")
@@ -75,12 +97,14 @@ def test_analyze_ok_path(monkeypatch):
     assert res.data_source == "wikipedia_interest"
     assert res.matched_topic == "Test"
     assert res.verdict in ("GO", "WATCH", "AVOID")
+    assert len(res.interest_series) == len(rising)
+    assert len(res.seasonality) == 12
 
 
 def test_analyze_insufficient_path(monkeypatch):
     monkeypatch.setattr(
-        demand, "get_interest_series",
-        lambda q, n=12: (None, "insufficient_data", {"reason": "no_article"}),
+        demand, "get_demand_signal",
+        lambda q: (None, "insufficient_data", {"reason": "no_article"}),
     )
     monkeypatch.setattr(demand.db, "save_analysis", lambda r: 1)
     res = demand.analyze_demand("zxqw nonsense sku 99")
