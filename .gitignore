@@ -32,3 +32,7 @@ data/raw/
 # Editor
 .vscode/
 .idea/
+
+# DemandLens runtime cache
+backend/.cache/
+backend/demandlens.db

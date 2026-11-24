@@ -2,7 +2,9 @@ export type EvidenceLink = { source: string; label: string; url: string };
 export type SignalBar = { name: string; value: number };
 
 export type DemandResult = {
+  status?: "ok" | "insufficient_data";
   query: string;
+  message?: string | null;
   demand_score: number;
   verdict: "GO" | "WATCH" | "AVOID";
   lifecycle_stage: string;
@@ -11,16 +13,16 @@ export type DemandResult = {
   interest_series: number[];
   signal_breakdown: SignalBar[];
   reasoning: string;
-  confidence: "high" | "medium" | "low";
+  confidence: "high" | "medium" | "low" | "none";
   evidence: EvidenceLink[];
   data_source: string;
   matched_topic?: string | null;
 };
 
-// During the rebuild we reuse the existing live API (Cloudflare). Override with
-// NEXT_PUBLIC_API_BASE to point at a local/hosted backend later.
+// Live Python FastAPI backend (Render) — real Wikipedia signal + Supabase DB.
+// Override with NEXT_PUBLIC_API_BASE for local/other backends.
 export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE || "https://demandlens.pages.dev";
+  process.env.NEXT_PUBLIC_API_BASE || "https://demandlens-api-ol52.onrender.com";
 
 export async function fetchDemand(q: string): Promise<DemandResult> {
   const r = await fetch(`${API_BASE}/api/demand?q=${encodeURIComponent(q)}`);

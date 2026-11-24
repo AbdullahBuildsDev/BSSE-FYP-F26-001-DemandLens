@@ -1,49 +1,29 @@
-# DemandLens — Backend (FastAPI)
+---
+title: DemandLens API
+emoji: 🔍
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
 
-The data/ML engine. Currently implements **Module 1 — Demand Radar** (MVP):
-collect a demand signal → score it → return a GO / WATCH / AVOID verdict with evidence.
+# DemandLens API
 
-## Run
+FastAPI backend for **DemandLens** — "See demand before you spend."
 
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
-```
-
-- API: http://localhost:8000
-- Interactive docs: http://localhost:8000/docs
+Real demand signal from Wikipedia pageviews (no fabricated numbers; honest
+`insufficient_data` when a product has no public signal), persisted to Postgres
+(Supabase) via SQLAlchemy.
 
 ## Endpoints
+- `GET /health` — service check
+- `GET /api/demand?q=<product>` — demand verdict (real signal, saved to DB)
+- `GET /api/history?limit=` — recent analyses (proves persistence)
+- `GET /api/stats` — aggregate stats
+- `GET /docs` — interactive API docs
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/health` | Service health check |
-| GET | `/api/demand?q=<product>` | Demand verdict for a product/niche |
-
-Example:
-```bash
-curl "http://localhost:8000/api/demand?q=ergonomic office chair"
-```
-
-## How it works
-
-```
-app/
-├── main.py      FastAPI app + routes
-├── models.py    response schema (DemandResult)
-├── signals.py   signal collection (Google Trends via pytrends, offline fallback)
-├── scoring.py   data-analytics core (slope, growth, weighted demand score, lifecycle)
-└── demand.py    Module 1 verdict + evidence layer
-```
-
-**Live data:** install `pytrends` (see `requirements.txt`) to pull real Google Trends.
-Without it, the API returns deterministic **sample data** (`data_source: "sample_data"`,
-confidence `low`) so it always runs for the demo.
-
-## Roadmap (next modules)
-- **M2 — Lifecycle Classifier:** replace the rule-based stage with a supervised ML model + backtesting.
-- **M3 — Niche Recommender:** embeddings/similarity over niches.
-- **Engine:** Shopify/eBay/CSV connectors + store audit.
+## Config (environment / Space secrets)
+- `DATABASE_URL` — Supabase session-pooler URL (no password needed here)
+- `DB_PASSWORD` — Supabase database password (injected + URL-encoded safely)
+- `ALLOW_ORIGINS` — comma-separated frontend origins (defaults to `*`)
