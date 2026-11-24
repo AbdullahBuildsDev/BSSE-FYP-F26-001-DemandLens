@@ -14,6 +14,16 @@ class SignalBar(BaseModel):
     value: int                 # 0-100
 
 
+class AiInsight(BaseModel):
+    headline: str = ""
+    recommendation: str = ""
+    buyer: str = ""
+    angle: str = ""
+    risks: List[str] = []
+    best_time: str = ""
+    model: Optional[str] = None
+
+
 class DemandResult(BaseModel):
     status: str                # "ok" | "insufficient_data"
     query: str
@@ -38,3 +48,4 @@ class DemandResult(BaseModel):
     evidence: List[EvidenceLink] = []
     data_source: str           # wikipedia_interest / insufficient_data
     matched_topic: Optional[str] = None   # resolved Wikipedia article title
+    ai_insight: Optional[AiInsight] = None  # Gemini analyst layer (optional)

@@ -1,5 +1,14 @@
 export type EvidenceLink = { source: string; label: string; url: string };
 export type SignalBar = { name: string; value: number };
+export type AiInsight = {
+  headline?: string;
+  recommendation?: string;
+  buyer?: string;
+  angle?: string;
+  risks?: string[];
+  best_time?: string;
+  model?: string | null;
+};
 
 export type DemandResult = {
   status?: "ok" | "insufficient_data";
@@ -22,6 +31,7 @@ export type DemandResult = {
   evidence: EvidenceLink[];
   data_source: string;
   matched_topic?: string | null;
+  ai_insight?: AiInsight | null;
 };
 
 // Live Python FastAPI backend (Render) — real Wikipedia signal + Supabase DB.

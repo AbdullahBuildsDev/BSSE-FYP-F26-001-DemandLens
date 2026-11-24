@@ -22,7 +22,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Search, ArrowUpRight, Gauge, Activity, TrendingUp, Percent } from "lucide-react";
+import { Search, ArrowUpRight, Gauge, Activity, TrendingUp, Percent, Sparkles, Target, Users, Clock, AlertTriangle } from "lucide-react";
 import { fetchDemand, pingHealth, LIFECYCLE, type DemandResult } from "@/lib/api";
 
 const EXAMPLES = ["ergonomic office chair", "fidget spinner", "wireless headphones", "LED strip lights"];
@@ -287,6 +287,37 @@ function Report({ d }: { d: DemandResult }) {
         </div>
       </motion.div>
 
+      {/* AI analyst */}
+      {d.ai_insight && (d.ai_insight.recommendation || d.ai_insight.headline) && (
+        <motion.div variants={item} className="col-span-12 rounded-2xl border border-teal/40 bg-teal-soft/50 p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]">
+          <div className="mb-2 flex items-center gap-2">
+            <span className="grid size-6 place-items-center rounded-md bg-teal text-white">
+              <Sparkles className="size-3.5" />
+            </span>
+            <h3 className="text-[12.5px] font-bold uppercase tracking-wide text-teal-dark">AI Analyst</h3>
+            {d.ai_insight.model && <span className="text-[11px] text-faint">· {d.ai_insight.model}</span>}
+          </div>
+          {d.ai_insight.headline && <p className="mb-1.5 text-[15.5px] font-semibold text-ink">{d.ai_insight.headline}</p>}
+          {d.ai_insight.recommendation && (
+            <p className="max-w-[82ch] text-[13.5px]/[1.55] text-muted">{d.ai_insight.recommendation}</p>
+          )}
+          <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
+            {d.ai_insight.buyer && <AiBit icon={Users} k="Buyer" v={d.ai_insight.buyer} />}
+            {d.ai_insight.angle && <AiBit icon={Target} k="Best angle" v={d.ai_insight.angle} />}
+            {d.ai_insight.best_time && <AiBit icon={Clock} k="Best time" v={d.ai_insight.best_time} />}
+          </div>
+          {d.ai_insight.risks && d.ai_insight.risks.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {d.ai_insight.risks.map((r, i) => (
+                <span key={i} className="inline-flex items-center gap-1.5 rounded-full border border-[#f3c9c5] bg-[#fbe4e2] px-2.5 py-1 text-[12px] text-[#9b2820]">
+                  <AlertTriangle className="size-3 shrink-0" /> {r}
+                </span>
+              ))}
+            </div>
+          )}
+        </motion.div>
+      )}
+
       {/* KPI tiles */}
       <Kpi icon={Gauge} k="Demand score" v={`${d.demand_score}`} sub="/100 · weighted" />
       <Kpi icon={Activity} k="Lifecycle" v={d.lifecycle_stage} sub="48-mo trend" />
@@ -464,6 +495,20 @@ function Kpi({
       </div>
       <div className="mt-0.5 text-[12px] text-faint">{sub}</div>
     </motion.div>
+  );
+}
+
+function AiBit({ icon: Icon, k, v }: { icon: React.ElementType; k: string; v: string }) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-xl border border-line bg-surface p-3">
+      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-teal-soft text-teal-dark">
+        <Icon className="size-3.5" />
+      </span>
+      <div className="min-w-0">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-faint">{k}</div>
+        <div className="text-[13px] text-ink">{v}</div>
+      </div>
+    </div>
   );
 }
 

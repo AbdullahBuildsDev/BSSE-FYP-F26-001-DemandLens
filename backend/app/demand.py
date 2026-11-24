@@ -8,8 +8,8 @@ honest "insufficient_data" result — we never invent a score.
 """
 import urllib.parse
 
-from . import db, scoring
-from .models import DemandResult, EvidenceLink, SignalBar
+from . import ai, db, scoring
+from .models import AiInsight, DemandResult, EvidenceLink, SignalBar
 from .signals import get_demand_signal
 
 
@@ -135,5 +135,14 @@ def analyze_demand(query: str) -> DemandResult:
         data_source="wikipedia_interest",
         matched_topic=article,
     )
+
+    # Optional AI Analyst layer (Gemini) — additive, never blocks the result.
+    try:
+        insight = ai.generate_insight(result.model_dump())
+        if insight:
+            result.ai_insight = AiInsight(**insight)
+    except Exception:
+        pass
+
     db.save_analysis(result.model_dump())
     return result
