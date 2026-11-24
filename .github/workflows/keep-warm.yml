@@ -1,0 +1,16 @@
+name: keep-warm
+
+# Pings the Render free-tier API every ~10 min so it never idles into a cold
+# start. Keeps product search at ~2-4s instead of ~50s on the first request.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /health
+        run: |
+          curl -sS -m 60 https://demandlens-api-ol52.onrender.com/health || true
