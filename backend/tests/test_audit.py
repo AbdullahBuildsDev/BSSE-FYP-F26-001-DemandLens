@@ -63,6 +63,35 @@ def test_issue_breakdown_present():
         assert b.value > 0
 
 
+EBAY = """Item number,Title,Custom label (SKU),Available quantity,Current price,Condition
+257690832635,Daikin 18000 BTU 2-Zone Mini Split Heat Pump System 9k plus 12k,2MXM18-9-12,4,2899.00,New
+257690832638,Daikin Mini Split,2MXM18-7-12,0,,New
+257690832647,Daikin 24000 BTU 3-Zone Ductless Mini Split Air Conditioner Heat Pump,3MXT24-9-12,7,3599.00,New"""
+
+
+def test_ebay_active_listings_format():
+    a = audit_csv(EBAY, "The AC Outlet (eBay)")
+    assert a.status == "ok"
+    assert a.total_products == 3
+    recs = {p.handle: p.recommendation for p in a.products}
+    # No price + out of stock + short title → Drop.
+    assert recs["257690832638"] == "Drop"
+    # Full title + price + stock → Keep. No false penalties for absent description/image columns.
+    assert recs["257690832635"] == "Keep"
+    for p in a.products:
+        fields = {i.field for i in p.issues}
+        assert "description" not in fields  # eBay export has no description column
+        assert "images" not in fields
+
+
+def test_report_export_is_rejected():
+    # An eBay revise/fee report has IDs but no product fields → helpful error, not a crash.
+    report = "Line Number,Action,Status,ItemID,CustomLabel\n2,Revise,Success,257690832635,2MXM18-9-12"
+    r = audit_csv(report)
+    assert r.status == "error"
+    assert "listing" in (r.message or "").lower()
+
+
 def test_bad_input_is_handled():
     assert audit_csv("").status == "error"
-    assert audit_csv("foo,bar\n1,2").status == "error"   # no Handle column
+    assert audit_csv("foo,bar\n1,2").status == "error"   # no product columns
