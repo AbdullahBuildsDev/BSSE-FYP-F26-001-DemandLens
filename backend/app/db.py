@@ -20,12 +20,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.engine import Engine, make_url
 
-# Supabase / managed Postgres require TLS. Build one verified SSL context
-# (certifi CAs when available) and hand it to pg8000 via connect_args.
-try:
-    import certifi
-    _SSL_CTX = ssl.create_default_context(cafile=certifi.where())
-except Exception:  # certifi not installed (e.g. bare local python) -> system CAs
+# Supabase / managed Postgres require TLS. Its pooler cert chains to the
+# "Supabase Root 2021 CA" (not a public root), so we trust that CA explicitly.
+# Verification and hostname checking stay ON — this is encrypted AND verified.
+_CA_FILE = os.path.join(os.path.dirname(__file__), "supabase_ca.pem")
+if os.path.exists(_CA_FILE):
+    _SSL_CTX = ssl.create_default_context(cafile=_CA_FILE)
+else:  # no bundled CA (e.g. local SQLite dev) -> system CAs
     _SSL_CTX = ssl.create_default_context()
 
 _metadata = MetaData()

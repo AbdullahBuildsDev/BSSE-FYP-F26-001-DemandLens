@@ -22,7 +22,10 @@ _ALLOW_ORIGINS = [o.strip() for o in os.environ.get("ALLOW_ORIGINS", "*").split(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    db.init_db()          # create tables on startup
+    try:
+        db.init_db()      # create tables on startup
+    except Exception as exc:  # never let a DB hiccup stop the API from booting
+        print(f"[startup] db.init_db() failed, continuing without it: {exc}")
     yield
 
 
