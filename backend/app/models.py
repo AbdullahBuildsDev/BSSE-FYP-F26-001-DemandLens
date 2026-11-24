@@ -24,6 +24,38 @@ class AiInsight(BaseModel):
     model: Optional[str] = None
 
 
+class AuditIssue(BaseModel):
+    field: str                 # title / description / images / tags / seo / price / inventory
+    severity: str              # high / medium / low
+    message: str
+
+
+class ProductAudit(BaseModel):
+    handle: str
+    title: str
+    price: Optional[float] = None
+    compare_at: Optional[float] = None
+    inventory: Optional[int] = None
+    images: int = 0
+    listing_score: int = 0     # 0-100 listing quality
+    recommendation: str        # Keep / Fix / Drop
+    issues: List[AuditIssue] = []
+
+
+class StoreAudit(BaseModel):
+    status: str                # ok / error
+    message: Optional[str] = None
+    store_name: Optional[str] = None
+    store_health: int = 0      # 0-100 overall
+    total_products: int = 0
+    counts: dict = {}          # {"Keep": n, "Fix": n, "Drop": n}
+    avg_listing_score: int = 0
+    issue_breakdown: List[SignalBar] = []   # name = issue field, value = how many products hit it
+    price_stats: dict = {}     # {min, max, avg, missing}
+    inventory_stats: dict = {} # {in_stock, out_of_stock, total_units}
+    products: List[ProductAudit] = []
+
+
 class DemandResult(BaseModel):
     status: str                # "ok" | "insufficient_data"
     query: str

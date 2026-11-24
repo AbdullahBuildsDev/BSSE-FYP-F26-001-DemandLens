@@ -1,0 +1,11 @@
+Handle,Title,Body (HTML),Vendor,Type,Tags,Published,Variant SKU,Variant Price,Variant Compare At Price,Variant Inventory Qty,Image Src,SEO Title,SEO Description,Status
+portable-ac-unit,Portable Air Conditioner 12000 BTU with Remote,"<p>Cool any room fast with this 12000 BTU portable air conditioner. Includes remote, washable filter, and a 24-hour timer. Quiet operation and easy window kit install.</p>",The AC Outlet,Cooling,"ac,cooling,summer",TRUE,AC-12K,399.00,499.00,14,https://cdn.example.com/ac-1.jpg,Portable AC 12000 BTU | The AC Outlet,Quiet 12000 BTU portable air conditioner with remote and timer.,active
+portable-ac-unit,,,,,,,,,,,https://cdn.example.com/ac-2.jpg,,,
+portable-ac-unit,,,,,,,,,,,https://cdn.example.com/ac-3.jpg,,,
+mini-fridge,Mini Fridge,"<p>Small fridge.</p>",The AC Outlet,Cooling,,TRUE,MF-01,129.00,,6,https://cdn.example.com/fridge-1.jpg,,,active
+tower-fan-oscillating,Oscillating Tower Fan 42 inch with Timer and Remote Control,"<p>42-inch oscillating tower fan with three speeds, a sleep mode, and a remote. Slim footprint fits any corner.</p>",The AC Outlet,Cooling,"fan,cooling",TRUE,TF-42,89.00,,0,https://cdn.example.com/fan-1.jpg,Oscillating Tower Fan 42in,Slim 42-inch oscillating tower fan with remote and timer.,active
+dehumidifier-50pint,Dehumidifier 50 Pint,,The AC Outlet,Cooling,,TRUE,DH-50,,,20,,,,active
+air-purifier-hepa,HEPA Air Purifier for Large Rooms with True HEPA Filter,"<p>True HEPA air purifier covering up to 1500 sq ft. Captures 99.97% of dust, pollen, and smoke. Three fan speeds and a quiet night mode.</p>",The AC Outlet,Air Quality,"purifier,hepa,air",TRUE,AP-HEPA,159.00,199.00,30,https://cdn.example.com/purifier-1.jpg,HEPA Air Purifier Large Room,True HEPA air purifier for large rooms up to 1500 sq ft.,active
+air-purifier-hepa,,,,,,,,,,,https://cdn.example.com/purifier-2.jpg,,,
+air-purifier-hepa,,,,,,,,,,,https://cdn.example.com/purifier-3.jpg,,,
+space-heater-ceramic,Ceramic Space Heater 1500W,"<p>Compact ceramic heater with tip-over protection and adjustable thermostat. Heats small rooms in minutes.</p>",The AC Outlet,Heating,"heater,winter",TRUE,SH-1500,49.00,39.00,8,https://cdn.example.com/heater-1.jpg,,,active

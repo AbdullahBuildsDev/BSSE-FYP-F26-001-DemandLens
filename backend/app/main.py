@@ -8,12 +8,13 @@ Docs:  http://localhost:8000/docs
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__, db
+from .audit import audit_csv
 from .demand import analyze_demand
-from .models import DemandResult
+from .models import DemandResult, StoreAudit
 
 # CORS origins from env (comma-separated). Default "*" for the demo; set
 # ALLOW_ORIGINS to the frontend URL(s) in production.
@@ -57,6 +58,15 @@ def demand(q: str = Query(..., min_length=2, description="Product or niche to ch
     Real signal from Wikipedia pageviews; the result is saved to the database.
     """
     return analyze_demand(q)
+
+
+@app.post("/api/audit", response_model=StoreAudit, tags=["audit"])
+async def audit(request: Request, store: str = Query(None, description="Optional store name")):
+    """Service 2 — Store Audit: send a Shopify product-export CSV as the raw request
+    body (text/csv) and get back a per-product Keep/Fix/Drop audit + store health.
+    """
+    raw = (await request.body()).decode("utf-8", errors="replace")
+    return audit_csv(raw, store_name=store)
 
 
 @app.get("/api/history", tags=["demand"])
