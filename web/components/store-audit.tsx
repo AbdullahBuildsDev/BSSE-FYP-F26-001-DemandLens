@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import {
   Bar,
@@ -14,7 +14,6 @@ import {
   YAxis,
 } from "recharts";
 import {
-  Upload,
   Store,
   Gauge,
   Package,
@@ -23,10 +22,9 @@ import {
   CheckCircle2,
   Wrench,
   Trash2,
-  ArrowUpRight,
 } from "lucide-react";
-import * as XLSX from "xlsx";
-import { fetchAudit, type StoreAudit, type ProductAudit } from "@/lib/api";
+import { fetchAudit, connectShopify, type StoreAudit, type ProductAudit } from "@/lib/api";
+import { ConnectSources } from "./connect-sources";
 
 const SAMPLE_CSV = `Handle,Title,Body (HTML),Vendor,Type,Tags,Variant Price,Variant Compare At Price,Variant Inventory Qty,Image Src,SEO Title,SEO Description,Status
 portable-ac-unit,Portable Air Conditioner 12000 BTU with Remote,"<p>Cool any room fast with this 12000 BTU portable air conditioner. Includes remote, washable filter and a 24-hour timer.</p>",The AC Outlet,Cooling,"ac,cooling,summer",399.00,499.00,14,https://cdn.example.com/ac-1.jpg,Portable AC 12000 BTU,Quiet 12000 BTU portable air conditioner with remote.,active
@@ -54,8 +52,6 @@ export function StoreAudit({ onApi }: { onApi?: (online: boolean) => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<StoreAudit | null>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   async function runAudit(csv: string, store?: string) {
     setLoading(true);
@@ -64,12 +60,8 @@ export function StoreAudit({ onApi }: { onApi?: (online: boolean) => void }) {
     try {
       const res = await fetchAudit(csv, store);
       onApi?.(true);
-      if (res.status !== "ok") {
-        setError(res.message || "Couldn't read that file.");
-        setData(null);
-      } else {
-        setData(res);
-      }
+      if (res.status !== "ok") setError(res.message || "Couldn't read that file.");
+      else setData(res);
     } catch {
       setError("Couldn't reach the DemandLens API. Please try again.");
       onApi?.(false);
@@ -78,49 +70,26 @@ export function StoreAudit({ onApi }: { onApi?: (online: boolean) => void }) {
     }
   }
 
-  function cleanName(name: string) {
-    return name.replace(/\.[^.]+$/, "");
-  }
-
-  function mdToCsv(md: string) {
-    // Best-effort: turn a markdown pipe-table into CSV (skip separator rows).
-    return md
-      .split(/\r?\n/)
-      .filter((l) => l.includes("|") && !/^\s*\|?[\s:|-]+\|?\s*$/.test(l))
-      .map((l) =>
-        l
-          .replace(/^\s*\|/, "")
-          .replace(/\|\s*$/, "")
-          .split("|")
-          .map((c) => c.trim())
-          .join(",")
-      )
-      .join("\n");
-  }
-
-  async function onFile(f: File | undefined | null) {
-    if (!f) return;
-    setFileName(f.name);
-    const ext = (f.name.split(".").pop() || "").toLowerCase();
+  async function runShopify(shop: string, token: string, store: string) {
+    setLoading(true);
+    setError(null);
+    setData(null);
     try {
-      if (ext === "xlsx" || ext === "xls") {
-        const buf = await f.arrayBuffer();
-        const wb = XLSX.read(buf, { type: "array" });
-        const sheet = wb.Sheets["Products"] || wb.Sheets[wb.SheetNames[0]];
-        runAudit(XLSX.utils.sheet_to_csv(sheet), cleanName(f.name));
-      } else if (ext === "pdf" || ext === "doc" || ext === "docx") {
-        setData(null);
-        setError(
-          "PDF and Word aren't structured product exports, so there's nothing reliable to audit. Export your catalog as CSV or Excel (.xlsx) from Shopify, eBay or Walmart and upload that."
-        );
-      } else {
-        const text = await f.text();
-        runAudit(ext === "md" ? mdToCsv(text) : text, cleanName(f.name));
-      }
+      const res = await connectShopify(shop, token, store);
+      onApi?.(true);
+      if (res.status !== "ok") setError(res.message || "Couldn't connect to that store.");
+      else setData(res);
     } catch {
-      setData(null);
-      setError("Couldn't read that file. Try a CSV or Excel (.xlsx) export.");
+      setError("Couldn't reach the DemandLens API. Please try again.");
+      onApi?.(false);
+    } finally {
+      setLoading(false);
     }
+  }
+
+  function handleError(msg: string) {
+    setError(msg || null);
+    if (msg) setData(null);
   }
 
   return (
@@ -130,14 +99,14 @@ export function StoreAudit({ onApi }: { onApi?: (online: boolean) => void }) {
           Store Audit
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Upload your Shopify product export — get a <em className="text-teal not-italic">Keep / Fix / Drop</em> verdict for every product, with real reasons.
+          Connect your store or upload an export — get a <em className="text-teal not-italic">Keep / Fix / Drop</em> verdict for every product, with real reasons.
         </p>
       </div>
 
       {/* how it works — explainer strip */}
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
         {[
-          { n: 1, t: "Upload your catalog", d: "Export products from Shopify as CSV and drop it in." },
+          { n: 1, t: "Connect or upload", d: "Link Shopify / Google Sheets, or drop in a CSV / Excel export." },
           { n: 2, t: "We audit every product", d: "Listing quality, pricing, inventory and SEO — all checked." },
           { n: 3, t: "Get an action plan", d: "Keep, Fix or Drop each product, plus a store health score." },
         ].map((s) => (
@@ -149,46 +118,14 @@ export function StoreAudit({ onApi }: { onApi?: (online: boolean) => void }) {
         ))}
       </div>
 
-      {/* upload */}
-      <div
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          onFile(e.dataTransfer.files?.[0]);
-        }}
-        className="rounded-2xl border border-dashed border-[#d9d2ef] bg-surface p-7 text-center shadow-[0_1px_2px_rgba(20,18,33,0.05)]"
-      >
-        <div className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-teal-soft text-teal">
-          <Upload className="size-6" />
-        </div>
-        <p className="text-[15px] font-semibold text-ink">Drop your product export here</p>
-        <p className="mt-1 text-[13px] text-muted">CSV, Excel (.xlsx), TSV or Markdown — Shopify, eBay or Walmart. We never store your catalog.</p>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".csv,.tsv,.txt,.md,.xlsx,.xls,text/csv"
-          className="hidden"
-          onChange={(e) => onFile(e.target.files?.[0])}
-        />
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-          <button
-            onClick={() => fileRef.current?.click()}
-            className="rounded-[9px] bg-teal px-5 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-teal-dark"
-          >
-            Choose file
-          </button>
-          <button
-            onClick={() => {
-              setFileName("sample — The AC Outlet");
-              runAudit(SAMPLE_CSV, "The AC Outlet");
-            }}
-            className="rounded-[9px] border border-line bg-surface px-5 py-2.5 text-[14px] font-semibold text-ink transition-colors hover:border-teal hover:text-teal-dark"
-          >
-            Try a sample store
-          </button>
-        </div>
-        {fileName && <p className="mt-3 text-[12.5px] text-faint">Loaded: {fileName}</p>}
-      </div>
+      {/* connect your data */}
+      <ConnectSources
+        onCsv={(csv, name) => runAudit(csv, name)}
+        onShopify={(shop, token, store) => runShopify(shop, token, store)}
+        onError={handleError}
+        onSample={() => runAudit(SAMPLE_CSV, "The AC Outlet")}
+        busy={loading}
+      />
 
       <AnimatePresence mode="wait">
         {loading && (

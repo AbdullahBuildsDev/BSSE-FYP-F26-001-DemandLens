@@ -10,11 +10,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 from . import __version__, db
 from .audit import audit_csv
 from .demand import analyze_demand
 from .models import DemandResult, StoreAudit
+from .shopify import audit_shopify_store
 
 # CORS origins from env (comma-separated). Default "*" for the demo; set
 # ALLOW_ORIGINS to the frontend URL(s) in production.
@@ -67,6 +69,21 @@ async def audit(request: Request, store: str = Query(None, description="Optional
     """
     raw = (await request.body()).decode("utf-8", errors="replace")
     return audit_csv(raw, store_name=store)
+
+
+class ShopifyConnect(BaseModel):
+    shop: str = Field(..., description="Store domain, e.g. your-store.myshopify.com")
+    token: str = Field(..., description="Admin API access token (used once, never stored)")
+    store: str | None = Field(None, description="Optional display name")
+
+
+@app.post("/api/connect/shopify", response_model=StoreAudit, tags=["audit"])
+def connect_shopify(body: ShopifyConnect):
+    """Live-connect a Shopify store: pull its real products via the Admin API and
+    return the same Keep/Fix/Drop audit. The token is used only for this request
+    and is never stored or logged.
+    """
+    return audit_shopify_store(body.shop, body.token, store_name=body.store)
 
 
 @app.get("/api/history", tags=["demand"])

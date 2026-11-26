@@ -83,6 +83,20 @@ export async function fetchAudit(csv: string, store?: string): Promise<StoreAudi
   return r.json();
 }
 
+export async function connectShopify(
+  shop: string,
+  token: string,
+  store?: string
+): Promise<StoreAudit> {
+  const r = await fetch(`${API_BASE}/api/connect/shopify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ shop, token, store: store || null }),
+  });
+  if (!r.ok) throw new Error(`API ${r.status}`);
+  return r.json();
+}
+
 export async function pingHealth(): Promise<boolean> {
   try {
     const r = await fetch(`${API_BASE}/health`);
