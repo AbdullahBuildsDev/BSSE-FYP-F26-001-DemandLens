@@ -13,7 +13,7 @@ export function AppShell() {
     <div className="flex min-h-screen">
       <Sidebar active={view} onSelect={setView} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar online={online} />
+        <Topbar crumb={view === "demand" ? "Demand Research" : "Store Audit"} online={online} />
         <main className="flex-1">
           {view === "demand" ? <DemandResearch onApi={setOnline} /> : <StoreAudit onApi={setOnline} />}
         </main>

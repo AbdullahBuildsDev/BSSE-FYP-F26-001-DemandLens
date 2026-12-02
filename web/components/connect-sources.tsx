@@ -17,6 +17,10 @@ import { GoogleSheetConnect } from "./google-sheet-connect";
 
 type SourceId = "shopify" | "amazon" | "walmart" | "google" | "upload";
 
+const GOOGLE_READY = Boolean(
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && process.env.NEXT_PUBLIC_GOOGLE_API_KEY
+);
+
 const SOURCES: {
   id: SourceId;
   label: string;
@@ -26,7 +30,7 @@ const SOURCES: {
   blurb: string;
 }[] = [
   { id: "shopify", label: "Shopify", icon: ShoppingBag, tint: "#95bf47", state: "live", blurb: "Connect your store — products pulled live" },
-  { id: "google", label: "Google Sheets", icon: Sheet, tint: "#0f9d58", state: "live", blurb: "Sign in and pick a sheet from your Drive" },
+  { id: "google", label: "Google Sheets", icon: Sheet, tint: "#0f9d58", state: GOOGLE_READY ? "live" : "soon", blurb: GOOGLE_READY ? "Sign in and pick a sheet from your Drive" : "Google sign-in — connect coming" },
   { id: "upload", label: "Upload file", icon: Upload, tint: "#7c3aed", state: "live", blurb: "CSV, Excel, TSV or Markdown export" },
   { id: "amazon", label: "Amazon", icon: Package, tint: "#ff9900", state: "soon", blurb: "Seller Central — API access coming" },
   { id: "walmart", label: "Walmart", icon: Store, tint: "#0071dc", state: "soon", blurb: "Marketplace — API access coming" },
@@ -174,7 +178,7 @@ export function ConnectSources({
             </motion.div>
           )}
 
-          {active === "google" && (
+          {active === "google" && GOOGLE_READY && (
             <motion.div key="google" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
               <GoogleSheetConnect onCsv={onCsv} onError={onError} />
               <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
@@ -226,7 +230,7 @@ export function ConnectSources({
             </motion.div>
           )}
 
-          {(active === "amazon" || active === "walmart") && (
+          {(active === "amazon" || active === "walmart" || (active === "google" && !GOOGLE_READY)) && (
             <motion.div
               key="soon"
               initial={{ opacity: 0, y: 6 }}
@@ -235,11 +239,15 @@ export function ConnectSources({
               className="flex flex-col items-start gap-2"
             >
               <p className="text-[13px] font-semibold text-ink">
-                {active === "amazon" ? "Amazon" : "Walmart"} live connect is coming
+                {active === "amazon" ? "Amazon" : active === "walmart" ? "Walmart" : "Google Sheets"} connect is coming
               </p>
               <p className="max-w-[60ch] text-[12.5px] leading-relaxed text-muted">
-                {active === "amazon" ? "Amazon's Selling Partner API" : "Walmart's Marketplace API"} needs seller-account
-                approval before it can pull listings. Until that's set up, export your listings and use{" "}
+                {active === "amazon"
+                  ? "Amazon's Selling Partner API needs seller-account approval before it can pull listings."
+                  : active === "walmart"
+                    ? "Walmart's Marketplace API needs seller-account approval before it can pull listings."
+                    : "Google Sheets sign-in is being set up."}{" "}
+                Until then, export your data and use{" "}
                 <button onClick={() => setActive("upload")} className="font-semibold text-teal-dark underline underline-offset-2">
                   Upload file
                 </button>{" "}
