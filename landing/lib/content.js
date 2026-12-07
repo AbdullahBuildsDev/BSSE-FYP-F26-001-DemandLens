@@ -64,7 +64,7 @@ export const footerCols = [
   ["Resources", [["Blog", "/blog"], ["Docs", "/docs"], ["Case studies", "/case-studies"], ["Support", "/support"]]],
 ];
 
-const start = { label: "Start free", href: "/app" };
+const start = { label: "Start free", href: "https://demandlens.pages.dev/app" };
 
 export const pages = {
   about: { badge: "About", title: "We help sellers decide with evidence",
@@ -74,7 +74,7 @@ export const pages = {
       { heading: "What we do", text: "You enter a product or connect your store. DemandLens reads search demand, trends, competitor ads and buyer conversations, then gives you a clear GO, WATCH or AVOID verdict with evidence." }],
     cards: [{ icon: "🎯", title: "Validation-first", text: "We check your product, not endless lists." }, { icon: "🔗", title: "Evidence-backed", text: "Every verdict links to a real source." }, { icon: "🧭", title: "Built for sellers", text: "From research to sourcing, in one platform." }], cta: start },
   pricing: { badge: "Pricing", title: "Start free. Upgrade when you are ready.", intro: "No credit card is required to get started.",
-    cards: [{ icon: "🆓", title: "Free", text: "Demand Research with GO / WATCH / AVOID verdicts, scores and trends.", badge: "Available now", href: "/app" },
+    cards: [{ icon: "🆓", title: "Free", text: "Demand Research with GO / WATCH / AVOID verdicts, scores and trends.", badge: "Available now", href: "https://demandlens.pages.dev/app" },
       { icon: "🚀", title: "Pro", text: "More analyses, store connections and saved reports.", badge: "Coming soon" },
       { icon: "👥", title: "Team", text: "Shared workspaces and priority support.", badge: "Coming soon" }], cta: start },
   contact: { badge: "Contact", title: "Talk to the DemandLens team", intro: "Have a question or some feedback? Send us a message and we will get back to you.", form: "contact" },
@@ -83,7 +83,7 @@ export const pages = {
       { icon: "📝", title: "GO, WATCH or AVOID: how to read a verdict", text: "What each result means for your store.", badge: "Coming soon" },
       { icon: "📝", title: "Why product lifecycle matters", text: "How to avoid products that are already saturated.", badge: "Coming soon" }] },
   docs: { badge: "Docs", title: "Get started with DemandLens", intro: "Everything you need to run your first demand check.",
-    cards: [{ icon: "1️⃣", title: "Open the app", text: "Click Start free to open the Demand Research page.", href: "/app" },
+    cards: [{ icon: "1️⃣", title: "Open the app", text: "Click Start free to open the Demand Research page.", href: "https://demandlens.pages.dev/app" },
       { icon: "2️⃣", title: "Enter a product", text: "Type a product or niche, or pick one of the examples." },
       { icon: "3️⃣", title: "Read the verdict", text: "GO means strong demand, WATCH means mixed signals, AVOID means weak or saturated demand." }],
     sections: [{ heading: "Need to see it first?", text: "Watch the demo page for a short walkthrough of the whole flow." }], cta: { label: "Watch demo", href: "/demo" } },
