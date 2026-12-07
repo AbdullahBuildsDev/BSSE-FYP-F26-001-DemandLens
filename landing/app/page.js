@@ -51,7 +51,7 @@ export default function Home() {
               DemandLens tells you what to sell and advertise — with real evidence — before you waste a rupee on the wrong product.
             </p>
             <div className="fade-up mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row" style={{ animationDelay: "300ms" }}>
-              <Link href="https://demandlens.pages.dev/app" className="btn-white group">Start free <span aria-hidden className="transition group-hover:translate-x-1">›</span></Link>
+              <Link href="/app" className="btn-white group">Start free <span aria-hidden className="transition group-hover:translate-x-1">›</span></Link>
               <Link href="/demo" className="btn-ghost bg-black/30 backdrop-blur">▶ Watch demo</Link>
             </div>
             <p className="fade-up mt-4 text-sm text-zinc-400" style={{ animationDelay: "400ms" }}>Look first, then spend. · No credit card required.</p>
@@ -205,7 +205,7 @@ export default function Home() {
             <h2 className="px-5 text-4xl font-semibold tracking-tight md:text-6xl">Stop guessing. <span className="text-gradient">Start deciding.</span></h2>
             <p className="mt-4 text-zinc-300">Join sellers who check demand before they spend.</p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link href="https://demandlens.pages.dev/app" className="btn-white group">Get started free <span aria-hidden className="transition group-hover:translate-x-1">›</span></Link>
+              <Link href="/app" className="btn-white group">Get started free <span aria-hidden className="transition group-hover:translate-x-1">›</span></Link>
               <Link href="/demo" className="btn-ghost bg-black/30">Request a demo</Link>
             </div>
             <p className="mt-3 text-sm text-zinc-400">No credit card needed</p>
