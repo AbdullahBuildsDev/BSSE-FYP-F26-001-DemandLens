@@ -43,7 +43,13 @@ const item: Variants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } },
 };
 
-export function DemandResearch({ onApi }: { onApi?: (online: boolean) => void }) {
+export function DemandResearch({
+  onApi,
+  seed,
+}: {
+  onApi?: (online: boolean) => void;
+  seed?: { q: string; n: number } | null;
+}) {
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +58,15 @@ export function DemandResearch({ onApi }: { onApi?: (online: boolean) => void })
   useEffect(() => {
     pingHealth().then((ok) => onApi?.(ok));
   }, [onApi]);
+
+  // run a term handed in from another view (e.g. Trending's "Run Demand Research")
+  useEffect(() => {
+    if (seed?.q) {
+      setQ(seed.q);
+      analyze(seed.q);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed?.n]);
 
   async function analyze(query: string) {
     const term = query.trim();
