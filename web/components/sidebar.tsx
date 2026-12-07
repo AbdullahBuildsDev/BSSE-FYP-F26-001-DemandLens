@@ -12,14 +12,14 @@ import {
   ChevronDown,
 } from "lucide-react";
 
-export type View = "demand" | "audit";
+export type View = "demand" | "audit" | "trending";
 
 type Item = { label: string; icon: React.ElementType; view?: View; soon?: boolean };
 
 const INTEL: Item[] = [
   { label: "Demand Research", icon: Radar, view: "demand" },
   { label: "Store Audit", icon: Store, view: "audit" },
-  { label: "Trending", icon: TrendingUp, soon: true },
+  { label: "Trending", icon: TrendingUp, view: "trending" },
   { label: "Sourcing", icon: ArrowLeftRight, soon: true },
   { label: "Product Improvement", icon: Sparkles, soon: true },
 ];
