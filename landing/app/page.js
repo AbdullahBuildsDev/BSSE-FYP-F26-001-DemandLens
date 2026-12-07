@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import IconRows from "@/components/IconRows";
 import Reveal from "@/components/Reveal";
 import Counter from "@/components/Counter";
 import SpotCard from "@/components/SpotCard";
@@ -43,7 +42,6 @@ export default function Home() {
         {/* HERO */}
         <section className="grain relative isolate overflow-hidden pt-44 pb-52 md:pt-52 md:pb-64">
           <div className="glow absolute inset-x-0 bottom-0 -z-10 h-3/5" />
-          <IconRows />
           <div className="mx-auto max-w-3xl px-5 text-center">
             <p className="fade-up mb-5 inline-block rounded-full border border-line bg-panel/80 px-4 py-1.5 text-xs text-zinc-300 backdrop-blur">◎ AI-powered demand intelligence</p>
             <h1 className="fade-up text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl md:text-7xl" style={{ animationDelay: "100ms" }}>
