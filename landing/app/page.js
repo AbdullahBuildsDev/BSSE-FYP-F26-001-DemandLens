@@ -8,7 +8,7 @@ import Chart from "@/components/Chart";
 
 const services = [
   ["📈", "Demand Research", "Enter any product → a GO / WATCH / AVOID verdict with demand score, trend and evidence.", "live", "demand-research"],
-  ["🧾", "Store Audit", "Connect Shopify / eBay → see bestsellers, dead stock, pricing & SEO issues instantly.", "soon", "store-audit"],
+  ["🧾", "Store Audit", "Connect Shopify / eBay → see bestsellers, dead stock, pricing & SEO issues instantly.", "live", "store-audit"],
   ["🔥", "Trending", "Browse what's rising right now across marketplaces and social — before it saturates.", "soon", "trending"],
   ["🚚", "Sourcing Intelligence", "Niche → top products → price-compare across AliExpress, Walmart & more → best margin.", "soon", "sourcing"],
   ["🛠️", "Product Improvement", "Compare your product against market standards and get clear improvement recommendations.", "soon", "product-improvement"],
@@ -30,7 +30,7 @@ const faqs = [
   ["Who is it for?", "Online sellers on Shopify, eBay, Walmart and similar marketplaces who want to check demand before spending money on stock or ads."],
   ["How is it different from product-list tools?", "Other tools help you browse winners. DemandLens validates your own choice, and every verdict links to its source."],
   ["Do I need a credit card to start?", "No. You can start free without a credit card."],
-  ["Which services are available now?", "Demand Research is live. Store Audit, Trending, Sourcing and Product Improvement are coming soon."],
+  ["Which services are available now?", "Demand Research and Store Audit are live. Trending, Sourcing and Product Improvement are coming soon."],
 ];
 const strip = ["Search demand", "Trends", "Competitor ads", "Buyer conversations", "Shopify", "eBay", "Walmart", "AliExpress"];
 
