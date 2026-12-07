@@ -14,8 +14,8 @@ echo "=== install + build: landing (landing/) ==="
 
 echo "=== merge into dist/ ==="
 rm -rf dist
-cp -r landing/out dist                 # landing -> site root (/)
-rsync -a --ignore-existing web/out/ dist/   # app overlaid; landing wins any name clash
+cp -r web/out dist                     # base: app (white index, /app, _next)
+cp -r landing/out/. dist/             # overlay landing; landing wins any name clash (no rsync on CF)
 # app route is exported as app.html (no trailing slash); also expose it as
 # /app/ so links from the trailing-slash landing resolve.
 mkdir -p dist/app
