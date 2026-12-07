@@ -4,7 +4,7 @@ export const services = mk("/services", [
   { slug: "demand-research", icon: "📈", title: "Demand Research", status: "Live", desc: "Check any product's demand with a clear verdict.",
     intro: "Enter any product or niche and get a GO / WATCH / AVOID verdict with a demand score, a trend and the evidence behind it, before you spend a rupee.",
     points: ["A clear GO, WATCH or AVOID verdict", "A demand score out of 100", "A 12-month demand trend chart", "Evidence from search demand, trends, competitor ads and buyer conversations"] },
-  { slug: "store-audit", icon: "🧾", title: "Store Audit", status: "Coming soon", desc: "Find dead stock, pricing and SEO issues.",
+  { slug: "store-audit", icon: "🧾", title: "Store Audit", status: "Live", desc: "Find dead stock, pricing and SEO issues.",
     intro: "Connect your Shopify or eBay store and see your bestsellers, dead stock, pricing problems and SEO issues in one place.",
     points: ["Bestsellers and slow movers", "Dead stock detection", "Pricing checks against the market", "SEO issues on your product pages"] },
   { slug: "trending", icon: "🔥", title: "Trending", status: "Coming soon", desc: "See what is rising before it saturates.",
@@ -93,7 +93,7 @@ export const pages = {
     cards: [{ icon: "💬", title: "Contact us", text: "Send a message to our team.", href: "/contact" }, { icon: "📚", title: "Read the docs", text: "Learn how to run your first check.", href: "/docs" }, { icon: "▶️", title: "Watch the demo", text: "See the product in action.", href: "/demo" }],
     sections: [
       { heading: "Do I need a credit card?", text: "No. You can start free without a credit card." },
-      { heading: "Which services are live?", text: "Demand Research is live. Store Audit, Trending, Sourcing and Product Improvement are coming soon." },
+      { heading: "Which services are live?", text: "Demand Research and Store Audit are live. Trending, Sourcing and Product Improvement are coming soon." },
       { heading: "Where does the evidence come from?", text: "From search demand, trends, competitor ads and buyer conversations. Every verdict links to its source." }] },
   privacy: { badge: "Legal", title: "Privacy Policy", intro: "This is a sample privacy policy for the DemandLens project.",
     sections: [{ heading: "What we collect", text: "We only collect the information you enter, such as the products you analyze and the details you send through our forms." },
