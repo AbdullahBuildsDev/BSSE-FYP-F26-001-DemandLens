@@ -97,6 +97,33 @@ export async function connectShopify(
   return r.json();
 }
 
+// ---- Service 3: Trending ----
+export type TrendingItem = {
+  query: string;
+  topic: string;
+  demand_score: number;
+  growth_pct: number;
+  lifecycle_stage: string;
+  trend_direction: string;
+  sparkline: number[];
+  why: string;
+  evidence: EvidenceLink[];
+};
+export type TrendingResult = {
+  status: "ok" | "insufficient_data";
+  message?: string | null;
+  generated_at?: string | null;
+  scanned: number;
+  items: TrendingItem[];
+};
+
+export async function fetchTrending(refresh = false): Promise<TrendingResult> {
+  const qs = refresh ? "?refresh=true" : "";
+  const r = await fetch(`${API_BASE}/api/trending${qs}`);
+  if (!r.ok) throw new Error(`API ${r.status}`);
+  return r.json();
+}
+
 export async function pingHealth(): Promise<boolean> {
   try {
     const r = await fetch(`${API_BASE}/health`);

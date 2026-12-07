@@ -56,6 +56,26 @@ class StoreAudit(BaseModel):
     products: List[ProductAudit] = []
 
 
+class TrendingItem(BaseModel):
+    query: str                 # niche/product keyword (used to run Demand Research)
+    topic: str                 # resolved Wikipedia article
+    demand_score: int = 0      # 0-100
+    growth_pct: float = 0.0    # YoY growth %
+    lifecycle_stage: str = ""  # Emerging / Growing / ...
+    trend_direction: str = ""  # Rising / Stable / Falling
+    sparkline: List[int] = []  # recent monthly 0-100 index (~12 points)
+    why: str = ""              # one-line reason it's rising
+    evidence: List[EvidenceLink] = []   # check-it-yourself links (Reddit, Amazon, Trends)
+
+
+class TrendingResult(BaseModel):
+    status: str                # ok / insufficient_data
+    message: Optional[str] = None
+    generated_at: Optional[str] = None   # ISO timestamp the list was built
+    scanned: int = 0           # how many niches were scanned
+    items: List[TrendingItem] = []
+
+
 class DemandResult(BaseModel):
     status: str                # "ok" | "insufficient_data"
     query: str
