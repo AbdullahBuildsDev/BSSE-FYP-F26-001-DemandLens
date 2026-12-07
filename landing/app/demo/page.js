@@ -26,7 +26,7 @@ export default function Demo() {
             <h1 className="fade-up text-4xl font-semibold tracking-tight md:text-6xl" style={{ animationDelay: "100ms" }}>See DemandLens <span className="text-gradient">in action</span></h1>
             <p className="fade-up mx-auto mt-5 max-w-xl text-lg text-zinc-300" style={{ animationDelay: "200ms" }}>Watch how a seller checks a product&apos;s demand in three simple steps.</p>
             <div className="fade-up mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row" style={{ animationDelay: "300ms" }}>
-              <Link href="/app" className="btn-white group">Start free <span aria-hidden className="transition group-hover:translate-x-1">›</span></Link>
+              <Link href="https://demandlens.pages.dev/app" className="btn-white group">Start free <span aria-hidden className="transition group-hover:translate-x-1">›</span></Link>
               <a href="#request" className="btn-ghost bg-black/30">Request a live demo</a>
             </div>
           </div>

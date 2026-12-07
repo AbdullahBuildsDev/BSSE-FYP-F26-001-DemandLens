@@ -9,7 +9,7 @@ export default function Footer() {
         <div>
           <Logo />
           <p className="mt-4 max-w-xs text-sm text-muted">See demand before you spend. An AI-powered store &amp; demand intelligence platform.</p>
-          <Link href="/app" className="btn-white mt-6 !py-2">Start free</Link>
+          <Link href="https://demandlens.pages.dev/app" className="btn-white mt-6 !py-2">Start free</Link>
         </div>
         {footerCols.map(([h, items]) => (
           <div key={h}>

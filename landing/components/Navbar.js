@@ -40,9 +40,9 @@ export default function Navbar() {
           </nav>
         </div>
         <div onMouseEnter={() => setActive(null)} className="hidden items-center gap-3 lg:flex">
-          <Link href="/login" className={`px-2 text-sm text-zinc-300 ${underline}`}>Log in</Link>
+          <Link href="https://demandlens.pages.dev/app" className={`px-2 text-sm text-zinc-300 ${underline}`}>Log in</Link>
           <Link href="/demo" className="rounded-md border border-line px-4 py-2 text-sm transition hover:border-brand/70 hover:bg-white/5">Request a demo</Link>
-          <Link href="/app" className="rounded-md bg-white px-4 py-2 text-sm font-medium text-black transition hover:-translate-y-0.5 hover:bg-zinc-100">Start free</Link>
+          <Link href="https://demandlens.pages.dev/app" className="rounded-md bg-white px-4 py-2 text-sm font-medium text-black transition hover:-translate-y-0.5 hover:bg-zinc-100">Start free</Link>
         </div>
         <button aria-label="Menu" onClick={() => setOpen(!open)} className="grid h-10 w-10 place-items-center rounded-md border border-line lg:hidden">
           <span className="text-lg">{open ? "✕" : "☰"}</span>
@@ -96,9 +96,9 @@ export default function Navbar() {
           ))}
           <Link href="/pricing" onClick={close} className="block border-b border-white/5 py-3 text-zinc-200">Pricing</Link>
           <div className="mt-4 grid gap-2">
-            <Link href="/login" className="btn-ghost">Log in</Link>
+            <Link href="https://demandlens.pages.dev/app" className="btn-ghost">Log in</Link>
             <Link href="/demo" className="btn-ghost">Request a demo</Link>
-            <Link href="/app" className="btn-white">Start free</Link>
+            <Link href="https://demandlens.pages.dev/app" className="btn-white">Start free</Link>
           </div>
         </div>
       )}
