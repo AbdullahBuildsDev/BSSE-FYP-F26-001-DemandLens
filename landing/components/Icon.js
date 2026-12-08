@@ -31,6 +31,10 @@ const P = {
   "📉": <><path d="M4 12h3l2-5 3 10 2-5h6" /></>,
   // 🧭 Full journey — compass
   "🧭": <><circle cx="12" cy="12" r="8.5" /><path d="m15 9-2 4-4 2 2-4 4-2Z" fill="currentColor" stroke="none" /></>,
+  // 🔎 Search / input — magnifier
+  "🔎": <><circle cx="11" cy="11" r="6" /><path d="m20 20-3.5-3.5" /></>,
+  // 🧠 AI — spark
+  "🧠": <><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><path d="M12 8.5 13 11l2.5 1-2.5 1-1 2.5-1-2.5L8.5 12 11 11 12 8.5Z" fill="currentColor" stroke="none" /></>,
 };
 
 export default function Icon({ e, className = "h-[22px] w-[22px]" }) {

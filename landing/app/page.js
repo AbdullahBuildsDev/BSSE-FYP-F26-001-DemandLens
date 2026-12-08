@@ -7,6 +7,7 @@ import SpotCard from "@/components/SpotCard";
 import HeroDashboard from "@/components/HeroDashboard";
 import CaseStudy from "@/components/CaseStudy";
 import Icon from "@/components/Icon";
+import Pipeline from "@/components/Pipeline";
 
 const services = [
   ["📈", "Demand Research", "Enter any product → a GO / WATCH / AVOID verdict with demand score, trend and evidence.", "live", "demand-research"],
@@ -129,7 +130,8 @@ export default function Home() {
               <h2 className="mt-3 text-3xl font-semibold tracking-tight md:text-5xl">From guess to decision in seconds</h2>
               <p className="mt-4 max-w-2xl text-zinc-400">No spreadsheets, no guesswork. Real signals → a clear verdict.</p>
             </Reveal>
-            <div className="mt-12 grid gap-4 md:grid-cols-3">
+            <Reveal className="mt-12"><Pipeline /></Reveal>
+            <div className="mt-6 grid gap-4 md:grid-cols-3">
               {steps.map(([t, d], i) => (
                 <Reveal key={t} delay={i * 120}>
                   <SpotCard className="h-full p-7">
