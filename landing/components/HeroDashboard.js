@@ -12,6 +12,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /* demand index — illustrative product UI (this is a styled app mockup) */
 const CUR = [46, 51, 49, 57, 62, 60, 69, 73, 71, 80, 86, 92];
 const PREV = [38, 41, 40, 44, 47, 46, 51, 53, 52, 56, 59, 61];
+/* monthly demand volume (same 0–100 scale) shown as gradient columns */
+const VOL = [40, 47, 44, 52, 58, 54, 63, 70, 66, 74, 81, 88];
 
 /* ---- tiny sparkline for the stat chips ---- */
 function Spark({ data, color, w = 90, h = 26 }) {
@@ -54,6 +56,9 @@ function DemandChart() {
   const curLine = smooth(CUR);
   const area = `${curLine} L${X(CUR.length - 1)},${padT + plotH} L${padL},${padT + plotH} Z`;
   const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const baseY = padT + plotH;
+  const slot = plotW / (CUR.length - 1);
+  const barW = Math.min(slot * 0.46, 20);
 
   const move = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -82,6 +87,10 @@ function DemandChart() {
               <feGaussianBlur stdDeviation="5" result="b" />
               <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
             </filter>
+            <linearGradient id={`bar${id}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={VIOLET} stopOpacity=".55" />
+              <stop offset="100%" stopColor={VIOLET} stopOpacity=".06" />
+            </linearGradient>
           </defs>
 
           {/* horizontal gridlines + y labels */}
@@ -94,6 +103,14 @@ function DemandChart() {
               </g>
             );
           })}
+
+          {/* monthly demand volume — gradient columns */}
+          <g className="chart-reveal">
+            {VOL.map((v, i) => {
+              const y = Y(v);
+              return <rect key={i} x={X(i) - barW / 2} y={y} width={barW} height={Math.max(0, baseY - y)} rx="3" fill={`url(#bar${id})`} />;
+            })}
+          </g>
 
           <g className="chart-reveal">
             {/* last year — muted dashed */}
@@ -119,8 +136,9 @@ function DemandChart() {
       <div className="mt-1 flex justify-between px-[30px] text-[10px] text-muted">
         {MONTHS.map((l) => <span key={l}>{l[0]}</span>)}
       </div>
-      <div className="mt-3 flex items-center gap-5 text-[11px] text-muted">
-        <span className="flex items-center gap-1.5"><span className="h-1.5 w-4 rounded-full" style={{ background: `linear-gradient(90deg, ${SKY}, ${VIOLET})` }} /> This year</span>
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-muted">
+        <span className="flex items-center gap-1.5"><span className="h-1.5 w-4 rounded-full" style={{ background: `linear-gradient(90deg, ${SKY}, ${VIOLET})` }} /> Index trend</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-2.5 rounded-sm" style={{ background: `linear-gradient(to bottom, ${VIOLET}, rgba(124,92,255,.15))` }} /> Monthly demand</span>
         <span className="flex items-center gap-1.5"><span className="h-px w-4" style={{ borderTop: "2px dashed #6b7280" }} /> Last year</span>
       </div>
     </div>
