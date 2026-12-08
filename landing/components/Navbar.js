@@ -5,7 +5,7 @@ import Logo from "./Logo";
 import Icon from "./Icon";
 import { menus } from "@/lib/content";
 
-const keys = ["services", "how", "why"];
+const keys = ["services", "how"];
 const underline = "relative after:absolute after:-bottom-1 after:left-0 after:h-px after:w-0 after:bg-brand after:transition-all after:duration-300 hover:text-white hover:after:w-full";
 
 export default function Navbar() {
@@ -39,6 +39,7 @@ export default function Navbar() {
                   {menus[k].label}<span className={`text-[10px] transition duration-300 ${active === k ? "rotate-180 text-brand" : ""}`}>▾</span>
                 </button>
               ))}
+              <Link href="/why" onMouseEnter={() => setActive(null)} className={underline}>Why DemandLens</Link>
               <Link href="/pricing" onMouseEnter={() => setActive(null)} className={underline}>Pricing</Link>
             </nav>
           </div>
@@ -97,6 +98,7 @@ export default function Navbar() {
               )}
             </div>
           ))}
+          <Link href="/why" onClick={close} className="block border-b border-white/5 py-3 text-zinc-200">Why DemandLens</Link>
           <Link href="/pricing" onClick={close} className="block border-b border-white/5 py-3 text-zinc-200">Pricing</Link>
           <div className="mt-4 grid gap-2">
             <Link href="/app" className="btn-ghost">Log in</Link>

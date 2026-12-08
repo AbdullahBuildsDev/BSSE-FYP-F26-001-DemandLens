@@ -5,7 +5,6 @@ import Reveal from "@/components/Reveal";
 import Counter from "@/components/Counter";
 import SpotCard from "@/components/SpotCard";
 import HeroScience from "@/components/HeroScience";
-import HeroDashboard from "@/components/HeroDashboard";
 import CaseStudy from "@/components/CaseStudy";
 import Icon from "@/components/Icon";
 import Pipeline from "@/components/Pipeline";
@@ -251,24 +250,8 @@ export default function Home() {
               </SpotCard></Reveal>
             ))}
           </div>
-
-          {/* the demand dashboard, folded in from the old Why page */}
-          <Reveal className="mt-16">
-            <div className="text-center">
-              <p className="text-sm font-medium text-brand">Your demand dashboard</p>
-              <h3 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">Every number, with the evidence behind it</h3>
-              <p className="mx-auto mt-3 max-w-2xl text-zinc-400">Demand index trend, GO / WATCH / AVOID mix, your top rising niches and the live public-interest sources powering each score — in one clean view built for US ecommerce sellers.</p>
-            </div>
-            <div className="relative mx-auto mt-8 max-w-5xl">
-              <div aria-hidden className="pointer-events-none absolute inset-x-[-6%] bottom-0 top-[10%] -z-10 overflow-hidden"><div className="aurora absolute inset-0" /></div>
-              <div className="rise-in relative overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-brand/25">
-                <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-                  <span className="h-2.5 w-2.5 rounded-full bg-red-400/70" /><span className="h-2.5 w-2.5 rounded-full bg-yellow-400/70" /><span className="h-2.5 w-2.5 rounded-full bg-green-400/70" />
-                  <span className="ml-3 rounded bg-white/5 px-3 py-1 text-xs text-muted">app.demandlens.com/overview</span>
-                </div>
-                <HeroDashboard />
-              </div>
-            </div>
+          <Reveal className="mt-10">
+            <Link href="/why" className="btn-ghost">See why DemandLens <span aria-hidden className="transition group-hover:translate-x-1">›</span></Link>
           </Reveal>
         </section>
 
