@@ -1,172 +1,287 @@
 "use client";
 import { useId, useState } from "react";
 
-/* Dark-theme palette (bright enough on #131316 / #0b0b0c) */
-const VIOLET = "#7c5cff";
-const SKY = "#38bdf8";
-const EMERALD = "#34d399";
-const AMBER = "#fbbf24";
+/* ============================================================================
+   Hero product mockup — a clean, Shopify-admin-style analytics dashboard.
+   Light theme (reads like a real screenshot inside the browser frame).
+   All numbers are illustrative — a styled product mockup, not live data.
+   ========================================================================== */
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/* Shopify-admin-ish light palette */
+const INK = "#303030";
+const MUTED = "#616161";
+const FAINT = "#8a8a8a";
+const LINE = "#e3e3e3";
+const VIO = "#7c5cff";       // DemandLens brand (primary)
+const VIO_DEEP = "#5b3df0";
+const SKY = "#2c6ecb";
+const POS = "#1a7f4b";       // positive green
+const AMBER = "#bf7d14";
+const ROSE = "#c9382f";
 
-/* demand index — illustrative product UI (this is a styled app mockup) */
+/* demand index this year vs last (0–100) */
 const CUR = [46, 51, 49, 57, 62, 60, 69, 73, 71, 80, 86, 92];
 const PREV = [38, 41, 40, 44, 47, 46, 51, 53, 52, 56, 59, 61];
+/* GO-verdict rate over time (%) */
+const GORATE = [28, 31, 30, 35, 39, 41, 44, 46, 49, 52, 55, 58];
+const GOPREV = [22, 24, 25, 27, 29, 31, 32, 34, 35, 37, 39, 40];
 
-/* ---- tiny sparkline for the stat chips ---- */
-function Spark({ data, color, w = 90, h = 26 }) {
-  const id = useId().replace(/:/g, "");
-  const max = Math.max(...data), min = Math.min(...data), span = max - min || 1;
-  const pts = data.map((v, i) => [(i / (data.length - 1)) * w, h - ((v - min) / span) * (h - 4) - 2]);
-  const line = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="h-7 w-full">
-      <defs>
-        <linearGradient id={`s${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity=".35" />
-          <stop offset="100%" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={`${line} L${w},${h} L0,${h} Z`} fill={`url(#s${id})`} />
-      <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
-/* ---- the centerpiece: a clean Shopify-analytics area chart (this year vs last) ---- */
-function DemandChart() {
-  const id = useId().replace(/:/g, "");
-  const [hover, setHover] = useState(null);
-  const W = 680, H = 250, padL = 30, padT = 14, padB = 24;
-  const plotW = W - padL, plotH = H - padT - padB;
-  const max = Math.max(...CUR, ...PREV) * 1.1;
-  const X = (i) => padL + (i / (CUR.length - 1)) * plotW;
-  const Y = (v) => padT + plotH - (v / max) * plotH;
-
-  const smooth = (d) => {
-    const p = d.map((v, i) => [X(i), Y(v)]);
-    return p.map((pt, i) => {
+/* --- smooth cubic path helper --- */
+function smoothPath(data, X, Y) {
+  const p = data.map((v, i) => [X(i), Y(v)]);
+  return p
+    .map((pt, i) => {
       if (!i) return `M${pt[0].toFixed(1)},${pt[1].toFixed(1)}`;
       const cx = (p[i - 1][0] + pt[0]) / 2;
       return `C${cx.toFixed(1)},${p[i - 1][1].toFixed(1)} ${cx.toFixed(1)},${pt[1].toFixed(1)} ${pt[0].toFixed(1)},${pt[1].toFixed(1)}`;
-    }).join(" ");
-  };
-  const curLine = smooth(CUR);
-  const area = `${curLine} L${X(CUR.length - 1)},${padT + plotH} L${padL},${padT + plotH} Z`;
-  const ticks = [0, 0.5, 1];
+    })
+    .join(" ");
+}
+
+/* --- shared card shell --- */
+function Card({ title, children, className = "" }) {
+  return (
+    <div className={`rounded-xl border border-[#e3e3e3] bg-white p-4 shadow-[0_1px_0_rgba(0,0,0,0.03)] ${className}`}>
+      <h3 className="text-[13px] font-semibold" style={{ color: INK }}>{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+function Delta({ v, up = true }) {
+  return (
+    <span className="text-[12px] font-semibold" style={{ color: up ? POS : ROSE }}>
+      {up ? "↗" : "↘"} {v}
+    </span>
+  );
+}
+
+/* ---- 1 & 2: line chart with dotted comparison (Shopify "over time") ---- */
+function LineCard({ title, big, delta, data, prev, accent = VIO, legendA, legendB }) {
+  const id = useId().replace(/:/g, "");
+  const [hover, setHover] = useState(null);
+  const W = 320, H = 130, padL = 4, padT = 10, padB = 18;
+  const plotW = W - padL * 2, plotH = H - padT - padB;
+  const max = Math.max(...data, ...prev) * 1.1;
+  const X = (i) => padL + (i / (data.length - 1)) * plotW;
+  const Y = (v) => padT + plotH - (v / max) * plotH;
+  const line = smoothPath(data, X, Y);
+  const area = `${line} L${X(data.length - 1)},${padT + plotH} L${padL},${padT + plotH} Z`;
 
   const move = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     const f = (e.clientX - r.left) / r.width;
-    setHover(Math.max(0, Math.min(CUR.length - 1, Math.round(f * (CUR.length - 1)))));
+    setHover(Math.max(0, Math.min(data.length - 1, Math.round(f * (data.length - 1)))));
   };
   const hx = hover === null ? 0 : (X(hover) / W) * 100;
-  const hy = hover === null ? 0 : (Y(CUR[hover]) / H) * 100;
 
   return (
-    <div>
-      <div className="relative cursor-crosshair" style={{ aspectRatio: "680 / 250" }} onMouseMove={move} onMouseLeave={() => setHover(null)}>
+    <Card title={title}>
+      <div className="mt-1 flex items-center gap-2">
+        <span className="text-[22px] font-bold leading-none" style={{ color: INK }}>{big}</span>
+        {delta && <Delta v={delta} />}
+      </div>
+      <div className="relative mt-2 cursor-crosshair" style={{ aspectRatio: "320 / 130" }} onMouseMove={move} onMouseLeave={() => setHover(null)}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
           <defs>
-            <linearGradient id={`fill${id}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={VIOLET} stopOpacity=".28" />
-              <stop offset="60%" stopColor={VIOLET} stopOpacity=".08" />
-              <stop offset="100%" stopColor={VIOLET} stopOpacity="0" />
+            <linearGradient id={`f${id}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={accent} stopOpacity=".16" />
+              <stop offset="100%" stopColor={accent} stopOpacity="0" />
             </linearGradient>
           </defs>
-
-          {/* subtle horizontal gridlines + y labels (Shopify-style minimal) */}
-          {ticks.map((t) => {
+          {[0, 0.5, 1].map((t) => {
             const y = padT + plotH - t * plotH;
-            return (
-              <g key={t}>
-                <line x1={padL} x2={W} y1={y} y2={y} stroke="#ffffff" strokeOpacity={t === 0 ? ".10" : ".045"} vectorEffect="non-scaling-stroke" />
-                <text x={padL - 8} y={y + 3} textAnchor="end" className="fill-zinc-600" style={{ fontSize: 10 }}>{Math.round(t * max)}</text>
-              </g>
-            );
+            return <line key={t} x1={padL} x2={W - padL} y1={y} y2={y} stroke={LINE} strokeOpacity={t === 0 ? 1 : 0.6} vectorEffect="non-scaling-stroke" />;
           })}
-
           <g className="chart-reveal">
-            {/* last year — muted dashed comparison line */}
-            <path d={smooth(PREV)} fill="none" stroke="#71717a" strokeWidth="1.75" strokeDasharray="4 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            {/* this year — soft area + clean solid line */}
-            <path d={area} fill={`url(#fill${id})`} />
-            <path d={curLine} fill="none" stroke={VIOLET} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            <path d={smoothPath(prev, X, Y)} fill="none" stroke="#c4c4c4" strokeWidth="2" strokeDasharray="1 7" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path d={area} fill={`url(#f${id})`} />
+            <path d={line} fill="none" stroke={accent} strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           </g>
         </svg>
-
         {hover !== null && (
-          <>
-            <div className="pointer-events-none absolute inset-y-0 w-px" style={{ left: `${hx}%`, background: "linear-gradient(to bottom, rgba(124,92,255,.5), transparent)" }} />
-            <div className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white" style={{ left: `${hx}%`, top: `${hy}%`, background: VIOLET, boxShadow: "0 0 10px rgba(124,92,255,.7)" }} />
-            <div className="pointer-events-none absolute top-0 -translate-x-1/2 whitespace-nowrap rounded-lg border border-line bg-ink/95 px-3 py-1.5 text-xs shadow-xl backdrop-blur" style={{ left: `${Math.min(86, Math.max(14, hx))}%` }}>
-              <span className="text-muted">{MONTHS[hover]}</span> · <b className="text-white">{CUR[hover]}</b>
-              <span className="ml-1.5 text-emerald-400">+{CUR[hover] - PREV[hover]}</span>
-            </div>
-          </>
+          <div className="pointer-events-none absolute inset-y-0 w-px" style={{ left: `${hx}%`, background: "rgba(124,92,255,.35)" }} />
         )}
       </div>
-
-      <div className="mt-1 flex justify-between px-[30px] text-[10px] text-muted">
-        {MONTHS.map((l) => <span key={l}>{l[0]}</span>)}
+      <div className="mt-2 flex items-center gap-4 text-[11px]" style={{ color: FAINT }}>
+        <span className="flex items-center gap-1.5"><span className="h-[3px] w-3 rounded-full" style={{ background: accent }} /> {legendA}</span>
+        <span className="flex items-center gap-1.5"><span className="h-px w-3" style={{ borderTop: "2px dotted #b0b0b0" }} /> {legendB}</span>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-muted">
-        <span className="flex items-center gap-1.5"><span className="h-[3px] w-4 rounded-full" style={{ background: VIOLET }} /> This year</span>
-        <span className="flex items-center gap-1.5"><span className="h-px w-4" style={{ borderTop: "2px dashed #71717a" }} /> Last year</span>
-      </div>
-    </div>
+    </Card>
   );
 }
 
-/* ---- a clean stat chip ---- */
-function Chip({ label, value, delta, up = true, color, data }) {
+/* ---- 3: niche funnel (Shopify "conversion rate breakdown") ---- */
+const FUNNEL = [
+  { k: "Scanned", v: 100, n: "1,240" },
+  { k: "Rising", v: 38, n: "471" },
+  { k: "GO", v: 23, n: "285" },
+  { k: "Strong GO", v: 9, n: "112" },
+];
+function FunnelCard() {
+  const H = 110;
   return (
-    <div className="rounded-xl border border-line bg-ink/60 p-3.5">
-      <p className="text-[11px] uppercase tracking-wide text-muted">{label}</p>
-      <div className="mt-1 flex items-end justify-between gap-2">
-        <div>
-          <p className="text-xl font-semibold leading-none">{value}</p>
-          {delta && <p className={`mt-1 text-[11px] font-medium ${up ? "text-emerald-400" : "text-rose-400"}`}>{up ? "▲" : "▼"} {delta}</p>}
-        </div>
-        <div className="w-20 shrink-0"><Spark data={data} color={color} /></div>
+    <Card title="Niche funnel">
+      <p className="mt-0.5 text-[11px]" style={{ color: FAINT }}>From scanned niches to strong buys</p>
+      <div className="mt-3 flex items-end gap-2" style={{ height: H }}>
+        {FUNNEL.map((s, i) => (
+          <div key={s.k} className="flex flex-1 flex-col items-center justify-end">
+            <span className="mb-1 text-[11px] font-bold" style={{ color: INK }}>{s.v}%</span>
+            <div
+              className="w-full rounded-t-md chart-reveal"
+              style={{
+                height: `${(s.v / 100) * (H - 20)}px`,
+                background: `linear-gradient(to bottom, ${i === 0 ? VIO : i === 3 ? VIO_DEEP : "#9a82ff"}, #d9cfff)`,
+              }}
+            />
+          </div>
+        ))}
       </div>
-    </div>
+      <div className="mt-2 flex gap-2">
+        {FUNNEL.map((s) => (
+          <div key={s.k} className="flex-1 text-center">
+            <p className="text-[10.5px] font-medium leading-tight" style={{ color: MUTED }}>{s.k}</p>
+            <p className="text-[10px]" style={{ color: FAINT }}>{s.n}</p>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+/* ---- 4: verdicts by type (Shopify "sessions by device type" donut) ---- */
+const VERDICTS = [
+  { k: "GO", v: 23, c: VIO },
+  { k: "WATCH", v: 11, c: AMBER },
+  { k: "AVOID", v: 7, c: ROSE },
+];
+function DonutCard() {
+  const total = VERDICTS.reduce((a, s) => a + s.v, 0);
+  const R = 42, C = 2 * Math.PI * R;
+  let off = 0;
+  return (
+    <Card title="Verdicts by type">
+      <div className="mt-2 flex items-center gap-4">
+        <div className="relative shrink-0" style={{ width: 108, height: 108 }}>
+          <svg viewBox="0 0 108 108" className="h-full w-full -rotate-90">
+            <circle cx="54" cy="54" r={R} fill="none" stroke="#eee" strokeWidth="13" />
+            {VERDICTS.map((s) => {
+              const len = (s.v / total) * C;
+              const el = (
+                <circle key={s.k} cx="54" cy="54" r={R} fill="none" stroke={s.c} strokeWidth="13" strokeLinecap="round"
+                  strokeDasharray={`${len - 3} ${C - len + 3}`} strokeDashoffset={-off} />
+              );
+              off += len;
+              return el;
+            })}
+          </svg>
+          <div className="absolute inset-0 grid place-items-center">
+            <div className="text-center">
+              <p className="text-[20px] font-bold leading-none" style={{ color: INK }}>{total}</p>
+              <p className="text-[10px]" style={{ color: FAINT }}>verdicts</p>
+            </div>
+          </div>
+        </div>
+        <div className="flex-1 space-y-2">
+          {VERDICTS.map((s) => (
+            <div key={s.k} className="flex items-center gap-2 text-[12px]">
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.c }} />
+              <span className="font-medium" style={{ color: INK }}>{s.k}</span>
+              <span className="ml-auto" style={{ color: MUTED }}>{s.v}</span>
+              <span className="w-10 text-right" style={{ color: FAINT }}>{Math.round((s.v / total) * 100)}%</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/* ---- 5: top rising niches (Shopify "sessions by location" h-bars) ---- */
+const RISING = [
+  { k: "Stanley tumbler", v: 92, g: "+118%" },
+  { k: "Walking pad", v: 78, g: "+74%" },
+  { k: "Red light mask", v: 66, g: "+61%" },
+  { k: "Collagen coffee", v: 54, g: "+43%" },
+  { k: "Magnetic lashes", v: 41, g: "+29%" },
+];
+function RisingCard() {
+  const max = Math.max(...RISING.map((r) => r.v));
+  return (
+    <Card title="Top rising niches">
+      <p className="mt-0.5 text-[11px]" style={{ color: FAINT }}>By YoY interest growth</p>
+      <div className="mt-3 space-y-2.5">
+        {RISING.map((r) => (
+          <div key={r.k}>
+            <div className="mb-0.5 flex items-center justify-between text-[11.5px]">
+              <span style={{ color: INK }}>{r.k}</span>
+              <span className="font-semibold" style={{ color: POS }}>{r.g}</span>
+            </div>
+            <div className="h-1.5 w-full rounded-full" style={{ background: "#eee" }}>
+              <div className="h-full rounded-full chart-reveal" style={{ width: `${(r.v / max) * 100}%`, background: `linear-gradient(90deg, ${VIO_DEEP}, ${VIO})` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+/* ---- 6: demand by signal source (Shopify "total sales by social referrer") ---- */
+const SOURCES = [
+  { k: "Wikipedia pageviews", v: 100, c: VIO },
+  { k: "Google autocomplete", v: 72, c: SKY },
+  { k: "Marketplace listings", v: 48, c: "#0e9f6e" },
+  { k: "Seasonal history", v: 33, c: AMBER },
+];
+function SourcesCard() {
+  const max = Math.max(...SOURCES.map((s) => s.v));
+  return (
+    <Card title="Demand by signal source">
+      <p className="mt-0.5 text-[11px]" style={{ color: FAINT }}>Weight of each evidence feed</p>
+      <div className="mt-3 space-y-3">
+        {SOURCES.map((s) => (
+          <div key={s.k} className="flex items-center gap-3">
+            <span className="w-[120px] shrink-0 text-[11.5px]" style={{ color: MUTED }}>{s.k}</span>
+            <div className="h-5 flex-1 rounded-md" style={{ background: "#f3f3f4" }}>
+              <div className="h-full rounded-md chart-reveal" style={{ width: `${(s.v / max) * 100}%`, background: s.c, opacity: 0.85 }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
 
 export default function HeroDashboard() {
   const [range, setRange] = useState("12m");
   return (
-    <div className="p-4 sm:p-6">
-      <div className="rounded-2xl border border-line bg-gradient-to-b from-white/[0.04] to-transparent p-5 sm:p-6">
-        {/* header */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium text-zinc-300">Demand index</p>
-            <div className="mt-1.5 flex items-end gap-3">
-              <span className="text-4xl font-semibold leading-none tracking-tight">87</span>
-              <span className="mb-0.5 inline-flex items-center gap-1 rounded-full bg-emerald-400/12 px-2 py-0.5 text-xs font-medium text-emerald-400">▲ 12% vs last year</span>
-            </div>
-            <p className="mt-2 text-xs text-muted">Weighted score from 48 months of real public interest · hover to explore</p>
-          </div>
-          <div className="inline-flex rounded-lg border border-line bg-ink/60 p-0.5 text-xs">
-            {["7d", "30d", "12m"].map((r) => (
-              <button key={r} onClick={() => setRange(r)} className={`rounded-md px-3 py-1.5 font-medium transition ${range === r ? "bg-brand text-white" : "text-muted hover:text-white"}`}>{r}</button>
-            ))}
-          </div>
+    <div className="bg-[#f3f3f4] p-4 sm:p-5">
+      {/* top bar — title + range toggle, like the Shopify analytics header */}
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <p className="text-[13px] font-semibold" style={{ color: INK }}>Demand overview</p>
+          <p className="text-[11px]" style={{ color: FAINT }}>Live public-interest signals · last {range}</p>
         </div>
-
-        {/* centerpiece chart */}
-        <div className="mt-5">
-          <DemandChart />
+        <div className="inline-flex rounded-lg border border-[#e3e3e3] bg-white p-0.5 text-[12px]">
+          {["7d", "30d", "12m"].map((r) => (
+            <button key={r} onClick={() => setRange(r)}
+              className="rounded-md px-2.5 py-1 font-medium transition"
+              style={range === r ? { background: VIO, color: "#fff" } : { color: MUTED }}>
+              {r}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* supporting stat chips — airy, one clean row */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <Chip label="Rising niches" value="24" delta="8 this week" up color={EMERALD} data={[10, 12, 11, 14, 16, 15, 18, 19, 20, 21, 23, 24]} />
-        <Chip label="Avg YoY growth" value="+41%" delta="6 pts" up color={SKY} data={[22, 25, 24, 28, 30, 33, 35, 34, 38, 39, 40, 41]} />
-        <Chip label="GO verdicts" value="14" delta="of 24 scanned" up color={AMBER} data={[6, 7, 7, 9, 10, 10, 11, 12, 12, 13, 13, 14]} />
+      {/* 3 × 2 analytics grid */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <LineCard title="Demand index over time" big="87" delta="12%" data={CUR} prev={PREV} accent={VIO} legendA="This year" legendB="Last year" />
+        <LineCard title="GO-verdict rate over time" big="58%" delta="18%" data={GORATE} prev={GOPREV} accent={SKY} legendA="This year" legendB="Last year" />
+        <FunnelCard />
+        <DonutCard />
+        <RisingCard />
+        <SourcesCard />
       </div>
     </div>
   );
