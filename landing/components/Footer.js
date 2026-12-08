@@ -23,8 +23,13 @@ export default function Footer() {
         ))}
       </div>
       <div className="flex flex-col items-center justify-between gap-2 border-t border-line px-5 py-5 text-xs text-muted sm:flex-row sm:px-10">
-        <p>© 2026 DemandLens</p>
+        <p>© 2026 DemandLens · FYP BSSE-FYP-F26-001 · Superior University, Lahore</p>
         <p className="flex gap-4"><Link href="/privacy" className="hover:text-white">Privacy</Link><Link href="/terms" className="hover:text-white">Terms</Link></p>
+      </div>
+
+      {/* giant wordmark — watermark cut off at the bottom edge */}
+      <div className="relative select-none overflow-hidden" aria-hidden>
+        <div className="brand-watermark pointer-events-none translate-y-[24%] text-center">DemandLens</div>
       </div>
     </footer>
   );

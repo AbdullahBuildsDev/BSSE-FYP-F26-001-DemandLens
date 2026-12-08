@@ -4,7 +4,8 @@ import Footer from "@/components/Footer";
 import Reveal from "@/components/Reveal";
 import Counter from "@/components/Counter";
 import SpotCard from "@/components/SpotCard";
-import Chart from "@/components/Chart";
+import HeroDashboard from "@/components/HeroDashboard";
+import CaseStudy from "@/components/CaseStudy";
 
 const services = [
   ["📈", "Demand Research", "Enter any product → a GO / WATCH / AVOID verdict with demand score, trend and evidence.", "live", "demand-research"],
@@ -40,12 +41,16 @@ export default function Home() {
       <Navbar />
       <main>
         {/* HERO */}
-        <section className="grain relative isolate overflow-hidden pt-44 pb-52 md:pt-52 md:pb-64">
+        <section className="grain relative isolate overflow-hidden pt-32 pb-40 md:pt-40 md:pb-48">
+          <div className="hero-grid-bg pointer-events-none absolute inset-0 -z-10" />
           <div className="glow absolute inset-x-0 bottom-0 -z-10 h-3/5" />
           <div className="mx-auto max-w-3xl px-5 text-center">
             <p className="fade-up mb-5 inline-block rounded-full border border-line bg-panel/80 px-4 py-1.5 text-xs text-zinc-300 backdrop-blur">◎ AI-powered demand intelligence</p>
-            <h1 className="fade-up text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl md:text-7xl" style={{ animationDelay: "100ms" }}>
-              See demand <span className="text-gradient">before you spend.</span>
+            <h1 className="text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl md:text-7xl">
+              {["See", "demand"].map((w, i) => (
+                <span key={w} className="word-burn mr-[0.22em]" style={{ animationDelay: `${i * 90}ms` }}>{w}</span>
+              ))}
+              <span className="word-burn text-gradient" style={{ animationDelay: "200ms" }}>before you spend.</span>
             </h1>
             <p className="fade-up mx-auto mt-6 max-w-xl text-lg text-zinc-300" style={{ animationDelay: "200ms" }}>
               DemandLens tells you what to sell and advertise — with real evidence — before you waste a rupee on the wrong product.
@@ -59,24 +64,18 @@ export default function Home() {
         </section>
 
         {/* PREVIEW */}
-        <section className="relative z-10 mx-auto -mt-28 max-w-6xl px-5 md:-mt-40">
-          <Reveal>
-            <div className="overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-brand/25">
-              <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-                <span className="h-2.5 w-2.5 rounded-full bg-red-400/70" /><span className="h-2.5 w-2.5 rounded-full bg-yellow-400/70" /><span className="h-2.5 w-2.5 rounded-full bg-green-400/70" />
-                <span className="ml-3 rounded bg-white/5 px-3 py-1 text-xs text-muted">app.demandlens.com</span>
-              </div>
-              <div className="grid gap-4 p-5 md:grid-cols-3 md:p-8">
-                {[["Verdict", <span key="v" className="text-emerald-400">GO</span>], ["Demand score", <span key="s"><Counter to={87} /> <span className="text-lg text-muted">/ 100</span></span>], ["Trend", <span key="t" className="text-brand">▲ Rising</span>]].map(([k, v]) => (
-                  <div key={k} className="rounded-lg border border-line bg-ink p-5 transition hover:border-brand/50"><p className="text-xs uppercase tracking-wide text-muted">{k}</p><p className="mt-2 text-3xl font-semibold">{v}</p></div>
-                ))}
-                <div className="rounded-lg border border-line bg-ink p-5 md:col-span-3">
-                  <p className="mb-4 text-sm font-medium">Demand index · last 12 months <span className="ml-2 text-xs text-muted">(hover the chart)</span></p>
-                  <Chart data={[30, 38, 35, 48, 52, 49, 62, 70, 66, 78, 85, 92]} height={230} />
-                </div>
-              </div>
+        <section className="relative z-10 mx-auto -mt-24 max-w-6xl px-5 md:-mt-32">
+          {/* Render-style aurora glow bleeding out from behind the mockup */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-[-6%] bottom-[-14%] top-[18%] -z-10 overflow-hidden">
+            <div className="aurora absolute inset-0" />
+          </div>
+          <div className="rise-in relative overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-brand/25">
+            <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+              <span className="h-2.5 w-2.5 rounded-full bg-red-400/70" /><span className="h-2.5 w-2.5 rounded-full bg-yellow-400/70" /><span className="h-2.5 w-2.5 rounded-full bg-green-400/70" />
+              <span className="ml-3 rounded bg-white/5 px-3 py-1 text-xs text-muted">app.demandlens.com</span>
             </div>
-          </Reveal>
+            <HeroDashboard />
+          </div>
           <div className="mt-10 grid gap-4 text-center sm:grid-cols-3">
             <div><p className="text-3xl font-semibold">GO · WATCH · AVOID</p><p className="mt-1 text-sm text-zinc-400">clear verdicts</p></div>
             <div><p className="text-3xl font-semibold"><Counter to={92} suffix="%" /></p><p className="mt-1 text-sm text-zinc-400">ML lifecycle accuracy</p></div>
@@ -164,6 +163,9 @@ export default function Home() {
             </SpotCard></Reveal>
           </div>
         </section>
+
+        {/* CASE STUDY */}
+        <CaseStudy />
 
         {/* WHY */}
         <section id="why" className="mx-auto max-w-7xl px-5 pb-24">
