@@ -166,22 +166,25 @@ export default function Home() {
             <p className="mt-4 max-w-2xl text-zinc-400">From product demand validation to Shopify store audits and trending niche research, DemandLens answers every question in the ecommerce seller&apos;s journey — backed by real, verifiable evidence.</p>
           </Reveal>
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {services.map(([icon, t, d, s, , points], i) => (
+            {services.map(([icon, t, d, s, slug, points], i) => (
               <Reveal key={t} delay={i * 80}>
-                <SpotCard className="h-full p-6">
-                  <div className="flex items-center justify-between">
-                    <span className="grid h-11 w-11 place-items-center rounded-lg bg-brand/15 text-brand transition group-hover:scale-110 group-hover:bg-brand/25"><Icon e={icon} /></span>
-                    {s === "soon" && <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] text-zinc-300">soon</span>}
-                    {s === "live" && <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] text-emerald-400">live</span>}
-                  </div>
-                  <h3 className="mt-5 text-lg font-medium">{t}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-zinc-400">{d}</p>
-                  <ul className="mt-4 space-y-1.5">
-                    {points.map((p) => (
-                      <li key={p} className="flex gap-2 text-[13px] leading-snug text-zinc-400"><span className="mt-0.5 text-emerald-400">✓</span>{p}</li>
-                    ))}
-                  </ul>
-                </SpotCard>
+                <Link href={`/services/${slug}`} className="block h-full">
+                  <SpotCard className="h-full p-6">
+                    <div className="flex items-center justify-between">
+                      <span className="grid h-11 w-11 place-items-center rounded-lg bg-brand/15 text-brand transition group-hover:scale-110 group-hover:bg-brand/25"><Icon e={icon} /></span>
+                      {s === "soon" && <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] text-zinc-300">soon</span>}
+                      {s === "live" && <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] text-emerald-400">live</span>}
+                    </div>
+                    <h3 className="mt-5 text-lg font-medium">{t}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-zinc-400">{d}</p>
+                    <ul className="mt-4 space-y-1.5">
+                      {points.map((p) => (
+                        <li key={p} className="flex gap-2 text-[13px] leading-snug text-zinc-400"><span className="mt-0.5 text-emerald-400">✓</span>{p}</li>
+                      ))}
+                    </ul>
+                    <span className="mt-5 inline-block text-sm text-brand">Learn more <span className="inline-block transition group-hover:translate-x-1">›</span></span>
+                  </SpotCard>
+                </Link>
               </Reveal>
             ))}
           </div>

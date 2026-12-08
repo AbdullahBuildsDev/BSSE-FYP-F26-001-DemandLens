@@ -40,6 +40,7 @@ export default function Navbar() {
                 </button>
               ))}
               <Link href="/why" onMouseEnter={() => setActive(null)} className={underline}>Why DemandLens</Link>
+              <Link href="/blog" onMouseEnter={() => setActive(null)} className={underline}>Blog</Link>
               <Link href="/pricing" onMouseEnter={() => setActive(null)} className={underline}>Pricing</Link>
             </nav>
           </div>
@@ -99,6 +100,7 @@ export default function Navbar() {
             </div>
           ))}
           <Link href="/why" onClick={close} className="block border-b border-white/5 py-3 text-zinc-200">Why DemandLens</Link>
+          <Link href="/blog" onClick={close} className="block border-b border-white/5 py-3 text-zinc-200">Blog</Link>
           <Link href="/pricing" onClick={close} className="block border-b border-white/5 py-3 text-zinc-200">Pricing</Link>
           <div className="mt-4 grid gap-2">
             <Link href="/app" className="btn-ghost">Log in</Link>

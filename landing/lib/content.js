@@ -54,8 +54,8 @@ const anchor = { services: "/#services", how: "/#how", why: "/#why" };
 const toAnchor = (items, a) => items.map((it) => ({ ...it, href: it.slug ? a : it.href }));
 
 export const menus = {
-  services: { label: "Services", items: toAnchor(services, anchor.services),
-    intro: { title: "One platform, 5 services", text: "Everything a US ecommerce seller needs before they spend.", cta: { label: "Explore all services", href: anchor.services } } },
+  services: { label: "Services", items: services,
+    intro: { title: "One platform, 5 services", text: "Everything a US ecommerce seller needs before they spend — no jumping between tools.", cta: { label: "Explore all services", href: anchor.services } } },
   how: { label: "How it works", items: toAnchor(how, anchor.how),
     intro: { title: "From guess to decision", text: "Real signals in, a clear verdict out.", cta: { label: "See how it works", href: anchor.how } } },
   why: { label: "Why DemandLens", items: toAnchor(why, anchor.why),
@@ -63,7 +63,7 @@ export const menus = {
 };
 
 export const footerCols = [
-  ["Product", [["Demand Research", "/#services"], ["Store Audit", "/#services"], ["Trending", "/#services"], ["Sourcing", "/#services"]]],
+  ["Product", [["Demand Research", "/services/demand-research"], ["Store Audit", "/services/store-audit"], ["Trending", "/services/trending"], ["Sourcing", "/services/sourcing"]]],
   ["Company", [["About", "/about"], ["How it works", "/#how"], ["Pricing", "/pricing"], ["Contact", "/contact"]]],
   ["Resources", [["Blog", "/blog"], ["Docs", "/docs"], ["Case studies", "/demo"], ["Support", "/support"]]],
 ];
@@ -105,4 +105,66 @@ export const pages = {
   terms: { badge: "Legal", title: "Terms of Service", intro: "These are sample terms for the DemandLens project.",
     sections: [{ heading: "Using DemandLens", text: "DemandLens gives demand estimates to help you decide. They are not a guarantee of sales or profit." },
       { heading: "Your responsibility", text: "You are responsible for your own business decisions and for how you use the results." }] },
+};
+
+// One page per service. DemandLens's whole point: one place for the research a
+// seller used to chase across Google Trends, keyword tools and five marketplaces.
+// (Real SEO copy to be dropped in later — these are solid, on-brand defaults.)
+export const servicePages = {
+  "demand-research": {
+    badge: "Service · Live",
+    title: "Demand Research",
+    intro: "Validate any product before you spend a dollar — without hopping between Google Trends, keyword tools and marketplace tabs. Enter a product or niche and get a GO / WATCH / AVOID verdict, a 0–100 demand score, a 12-month trend and linked evidence, all in one place.",
+    bullets: ["GO / WATCH / AVOID verdict in seconds", "0–100 demand score + 12-month trend", "Evidence from US search demand & marketplaces", "Validate before buying inventory"],
+    sections: [
+      { heading: "Everything in one place", text: "DemandLens was built so sellers never have to stitch five tools together. Search demand, year-over-year trend, seasonality and buyer signals are pulled into a single read — no tab-switching, no spreadsheets." },
+      { heading: "Real data, verifiable", text: "Every score links back to its public source, so you can check the evidence yourself before you commit inventory or ad budget." }],
+    cta: start },
+  "store-audit": {
+    badge: "Service · Live",
+    title: "Store Audit",
+    intro: "Connect Shopify, eBay or Walmart — or drop an export — for a full store health check in seconds. Bestsellers, dead stock, pricing gaps and on-page SEO issues, all surfaced in one place instead of across separate dashboards.",
+    bullets: ["Shopify, eBay & Walmart health check", "Dead-stock & slow-mover detection", "Pricing gaps vs the US market", "On-page product SEO issues flagged"],
+    sections: [
+      { heading: "One audit, every platform", text: "Upload a CSV, Excel or .zip export, or connect a live store. DemandLens reads the catalog the same way whether it came from Shopify, eBay or Walmart — one report, Keep / Fix / Drop for every product." },
+      { heading: "Find the money leaks", text: "Unpublished items, thin listings, missing images, overpricing against the market and weak SEO are flagged and ranked, so you fix the highest-impact problems first." }],
+    cta: start },
+  "trending": {
+    badge: "Service · Live",
+    title: "Trending",
+    intro: "Spot rising niches and winning products early, ranked by real year-over-year interest growth — so you enter a trend before it saturates. No trawling TikTok, Reddit and trend blogs; the signal is gathered for you in one feed.",
+    bullets: ["Rising US niches by YoY interest growth", "Catch winning products before saturation", "Built on real public-interest data", "One-click full demand check"],
+    sections: [
+      { heading: "Catch it before it peaks", text: "Every niche is scored on its lifecycle stage and growth, so you can tell a product that is still climbing from one that already peaked — the difference between a win and dead stock." },
+      { heading: "From trend to verdict", text: "See something interesting? One click runs it through full Demand Research, so you go from spotting a trend to a GO / WATCH / AVOID decision without leaving DemandLens." }],
+    cta: start },
+  "sourcing": {
+    badge: "Service · Coming soon",
+    title: "Sourcing Intelligence",
+    intro: "Go from a validated niche to the best margin — without price-checking across AliExpress, Walmart and a dozen supplier sites by hand. Sourcing Intelligence will find the top products and compare prices so you can lock in profit, all in one place.",
+    bullets: ["Top products for any niche", "Price-compare AliExpress, Walmart & more", "Margin estimates per product", "Best-supplier shortlist"],
+    sections: [
+      { heading: "Why it matters", text: "Validation tells you what to sell; sourcing tells you whether it is worth it. We bring the margin math into the same platform so the decision stays in one flow." },
+      { heading: "Coming soon", text: "Sourcing Intelligence is in the works. Start free with Demand Research and Store Audit today — your account will have sourcing the moment it ships." }],
+    cta: start },
+  "product-improvement": {
+    badge: "Service · Coming soon",
+    title: "Product Improvement",
+    intro: "Benchmark your product against market standards and real buyer feedback, then get clear, prioritized recommendations to improve it — instead of reading hundreds of reviews across marketplaces yourself.",
+    bullets: ["Benchmark vs market standards", "Insights from real US buyer feedback", "Prioritized improvement recommendations", "Track changes over time"],
+    sections: [
+      { heading: "Why it matters", text: "Most products don't fail because demand is missing — they fail on execution. Product Improvement turns scattered buyer feedback into a short, ranked to-do list." },
+      { heading: "Coming soon", text: "This service is on the roadmap. Use Demand Research and Store Audit now; Product Improvement will appear in your account when it launches." }],
+    cta: start },
+  "ai-modules": {
+    badge: "Built in",
+    title: "3 AI modules inside",
+    intro: "Every DemandLens verdict is powered by three AI modules working together — so you get one evidence-backed answer instead of raw data to interpret across tools yourself.",
+    cards: [
+      { icon: "📡", title: "Demand Radar", text: "An LLM reads the public-interest signals and scores real demand." },
+      { icon: "📉", title: "Lifecycle Classifier", text: "An ML model flags where a product sits on its curve — emerging to saturated." },
+      { icon: "🧭", title: "Niche Recommender", text: "Embeddings surface related niches worth selling next." }],
+    sections: [
+      { heading: "One report, not three dashboards", text: "The three modules run behind a single screen. You never touch the models — you get a clear GO / WATCH / AVOID with the evidence attached." }],
+    cta: start },
 };
