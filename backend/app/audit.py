@@ -32,7 +32,8 @@ _FIELDS: Dict[str, List[str]] = {
              "Short description", "Product Description", "Long Description",
              "post_content", "post_excerpt"],
     "tags": ["Tags", "Keywords", "Categories", "Product Categories", "Tax:product_cat",
-             "Tax:product_tag"],
+             "Tax:product_tag", "Product Category", "Product Type", "Shelf Name",
+             "Primary Category Path"],
     "status": ["Status", "Published", "Listing Status", "post_status"],
     "price": ["Variant Price", "Price", "Current price", "Start price",
               "Buy It Now price", "Site Price", "Your Price", "Sale Price",
@@ -43,9 +44,16 @@ _FIELDS: Dict[str, List[str]] = {
                   "Available quantity", "Quantity", "Qty", "Inventory", "Stock",
                   "Quantity Available", "stock", "In stock?", "_stock"],
     "image": ["Image Src", "Image Source", "Main Image URL", "PicURL", "Picture URL",
-              "Image URL", "Image", "Main Image", "Images", "IMAGE1", "Image 1"],
+              "Image URL", "Image", "Main Image", "Images", "IMAGE1", "Image 1",
+              "Primary Image URL"],
     "seo_title": ["SEO Title", "Seo Title", "Meta Title"],
     "seo_desc": ["SEO Description", "Seo Description", "Meta Description"],
+    # Walmart Marketplace Item Report specifics — only used when present.
+    "publish": ["Publish Status"],
+    "searchable": ["Searchable?", "Searchable"],
+    "buybox": ["Buy Box Eligible", "Buy Box Won"],
+    "competitor_price": ["Competitor Price"],
+    "reviews": ["Reviews Count", "Review Count", "Number of Reviews"],
 }
 
 # Detects Etsy IMAGE1..IMAGE10 / "Image 1" style columns so multi-image, one-row
@@ -116,6 +124,11 @@ class _Resolver:
                 continue
             if low in known_img or _IMG_COL_RE.match(low):
                 self.image_cols.append(orig)
+        # Formats like Walmart's Item Report carry a single "Primary Image URL"
+        # per item by design — one URL there does NOT mean the live listing has
+        # only one photo, so the "add more angles" check only applies when the
+        # file actually has multiple image slots (Shopify multi-row, Etsy IMAGE1..N).
+        self.multi_image = len(self.image_cols) > 1
 
     def has(self, key: str) -> bool:
         if key == "image":
@@ -146,7 +159,7 @@ def _find_header(lines: List[str]) -> int:
 
 
 def _audit_product(res: _Resolver, handle, title, body, tags, seo_title, seo_desc,
-                   price, compare_at, inventory, images) -> ProductAudit:
+                   price, compare_at, inventory, images, wm=None) -> ProductAudit:
     """Score a product; only penalise checks whose column exists in the file."""
     issues: List[AuditIssue] = []
     score = 100
@@ -183,7 +196,7 @@ def _audit_product(res: _Resolver, handle, title, body, tags, seo_title, seo_des
             issues.append(AuditIssue(field="images", severity="high",
                                      message="No product images — shoppers won't buy blind."))
             score -= 22
-        elif images < 3:
+        elif images < 3 and res.multi_image:
             issues.append(AuditIssue(field="images", severity="medium",
                                      message=f"Only {images} image(s) — add angles and lifestyle shots."))
             score -= 8
@@ -215,6 +228,46 @@ def _audit_product(res: _Resolver, handle, title, body, tags, seo_title, seo_des
         issues.append(AuditIssue(field="inventory", severity="high",
                                  message="Out of stock — live but unbuyable."))
         score -= 15
+
+    # Walmart Marketplace specifics — a listing can be live-but-broken in ways
+    # other platforms don't expose: publish state, searchability, Buy Box,
+    # competitor price. Each only runs when that column is present.
+    wm = wm or {}
+    if res.has("publish"):
+        ps = (wm.get("publish") or "").strip().upper()
+        if ps and ps != "PUBLISHED":
+            if ps == "SYSTEM_PROBLEM":
+                issues.append(AuditIssue(field="publish", severity="high",
+                    message="Listing has a system problem on Walmart — not visible to shoppers."))
+                score -= 25
+            else:  # UNPUBLISHED / IN_PROGRESS / STAGE etc.
+                issues.append(AuditIssue(field="publish", severity="high",
+                    message=f"Not published on Walmart ({ps.title().replace('_', ' ')}) — the item isn't live."))
+                score -= 20
+
+    if res.has("searchable") and (wm.get("searchable") or "").strip().lower() in {"no", "false", "n", "0"}:
+        issues.append(AuditIssue(field="searchable", severity="medium",
+            message="Not searchable on Walmart — won't show up in search results."))
+        score -= 10
+
+    if res.has("buybox") and (wm.get("buybox") or "").strip().lower() in {"no", "false", "n", "0"}:
+        issues.append(AuditIssue(field="buybox", severity="medium",
+            message="Not winning the Buy Box — most sales go to other sellers."))
+        score -= 10
+
+    if res.has("competitor_price"):
+        comp = wm.get("competitor")
+        if comp and comp > 0 and price and price > comp * 1.02:
+            issues.append(AuditIssue(field="competitor", severity="medium",
+                message=f"Priced above the competitor (${price:,.2f} vs ${comp:,.2f}) — you may lose the sale."))
+            score -= 8
+
+    if res.has("reviews"):
+        rv = wm.get("reviews")
+        if rv is not None and rv <= 0:
+            issues.append(AuditIssue(field="reviews", severity="low",
+                message="No reviews yet — social proof lifts conversion."))
+            score -= 3
 
     score = max(0, min(100, score))
 
@@ -281,8 +334,11 @@ def audit_csv(raw: str, store_name: Optional[str] = None) -> StoreAudit:
             g = groups.setdefault(ident, {
                 "title": "", "body": "", "tags": "", "seo_title": "", "seo_desc": "",
                 "images": set(), "prices": [], "compares": [], "inv": [],
+                "publish": "", "searchable": "", "buybox": "",
+                "reviews": None, "competitor": None,
             })
-            for f in ("title", "body", "tags", "seo_title", "seo_desc"):
+            for f in ("title", "body", "tags", "seo_title", "seo_desc",
+                      "publish", "searchable", "buybox"):
                 if not g[f]:
                     g[f] = res.get(row, f).strip()
             for img in res.images_in(row):
@@ -296,11 +352,23 @@ def audit_csv(raw: str, store_name: Optional[str] = None) -> StoreAudit:
             iv = _num(res.get(row, "inventory"))
             if iv is not None:
                 g["inv"].append(iv)
+            if g["reviews"] is None:
+                g["reviews"] = _num(res.get(row, "reviews"))
+            if g["competitor"] is None:
+                g["competitor"] = _num(res.get(row, "competitor_price"))
     except Exception as exc:
         return StoreAudit(status="error", message=f"Could not parse CSV: {exc}")
 
     if not groups:
         return StoreAudit(status="error", message="No products found in the file.")
+
+    # A format is "multi-image capable" if it has several image columns (Etsy
+    # IMAGE1..N) or any product aggregated more than one image across rows
+    # (Shopify's single Image Src column spread over variant rows). Single-image
+    # formats like Walmart's Item Report cap at one URL per item, so the
+    # "add more angles" check must not fire for them.
+    if not res.multi_image:
+        res.multi_image = any(len(g["images"]) > 1 for g in groups.values())
 
     products: List[ProductAudit] = []
     for ident, g in groups.items():
@@ -310,6 +378,8 @@ def audit_csv(raw: str, store_name: Optional[str] = None) -> StoreAudit:
         products.append(_audit_product(
             res, ident, g["title"], g["body"], g["tags"], g["seo_title"], g["seo_desc"],
             price, compare_at, inventory, len(g["images"]),
+            wm={"publish": g["publish"], "searchable": g["searchable"],
+                "buybox": g["buybox"], "reviews": g["reviews"], "competitor": g["competitor"]},
         ))
 
     total = len(products)
@@ -318,7 +388,8 @@ def audit_csv(raw: str, store_name: Optional[str] = None) -> StoreAudit:
         counts[p.recommendation] = counts.get(p.recommendation, 0) + 1
     avg_listing = round(sum(p.listing_score for p in products) / total)
 
-    fields = ["title", "description", "images", "tags", "seo", "price", "inventory"]
+    fields = ["title", "description", "images", "tags", "seo", "price", "inventory",
+              "publish", "searchable", "buybox", "competitor", "reviews"]
     breakdown = []
     for f in fields:
         n = sum(1 for p in products if any(i.field == f for i in p.issues))
