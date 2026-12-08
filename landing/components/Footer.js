@@ -26,11 +26,6 @@ export default function Footer() {
         <p>© 2026 DemandLens · FYP BSSE-FYP-F26-001 · Superior University, Lahore</p>
         <p className="flex gap-4"><Link href="/privacy" className="hover:text-white">Privacy</Link><Link href="/terms" className="hover:text-white">Terms</Link></p>
       </div>
-
-      {/* giant wordmark — full word, gently bleeding past the bottom edge */}
-      <div className="relative select-none overflow-hidden px-4 pt-6" aria-hidden>
-        <div className="brand-watermark pointer-events-none translate-y-[14%] text-center">DemandLens</div>
-      </div>
     </footer>
   );
 }
