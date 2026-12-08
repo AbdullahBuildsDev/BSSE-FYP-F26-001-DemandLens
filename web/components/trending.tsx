@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import {
   TrendingUp,
@@ -9,8 +9,12 @@ import {
   Flame,
   Radar,
   Gauge,
+  Star,
+  LayoutGrid,
 } from "lucide-react";
 import { fetchTrending, pingHealth, type TrendingItem, type TrendingResult } from "@/lib/api";
+import { OpportunityQuadrant, ColumnChart, DonutChart, catColor, HUE, type QuadItem } from "./charts";
+import { useWatchlist } from "@/lib/watchlist";
 
 const item: Variants = {
   hidden: { opacity: 0, y: 14 },
@@ -34,6 +38,9 @@ export function Trending({
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<TrendingResult | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [cat, setCat] = useState<string | null>(null);
+  const [onlyWatch, setOnlyWatch] = useState(false);
+  const [watch, toggleWatch] = useWatchlist();
 
   async function load(refresh = false) {
     if (refresh) setRefreshing(true);
@@ -58,6 +65,53 @@ export function Trending({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const categories = useMemo(() => {
+    if (data?.categories?.length) return data.categories;
+    const set = new Set<string>();
+    data?.items.forEach((it) => it.category && set.add(it.category));
+    return Array.from(set).sort();
+  }, [data]);
+
+  const visible = useMemo(() => {
+    let rows = data?.items ?? [];
+    if (cat) rows = rows.filter((it) => it.category === cat);
+    if (onlyWatch) rows = rows.filter((it) => watch.includes(it.query));
+    return rows;
+  }, [data, cat, onlyWatch, watch]);
+
+  const quadItems: QuadItem[] = useMemo(
+    () =>
+      visible.map((it) => ({
+        name: it.query,
+        demand: it.demand_score,
+        growth: it.growth_pct,
+        opportunity: it.opportunity ?? it.demand_score,
+        category: it.category || "Other",
+      })),
+    [visible],
+  );
+
+  // Top movers — real YoY growth, ranked (short labels for the axis).
+  const movers = useMemo(() => {
+    const top = [...visible].sort((a, b) => b.growth_pct - a.growth_pct).slice(0, 8);
+    return {
+      labels: top.map((it) => (it.query.length > 14 ? it.query.slice(0, 13) + "…" : it.query)),
+      values: top.map((it) => it.growth_pct),
+    };
+  }, [visible]);
+
+  // Category mix — how many rising niches fall in each category.
+  const catMix = useMemo(() => {
+    const counts = new Map<string, number>();
+    visible.forEach((it) => {
+      const c = it.category || "Other";
+      counts.set(c, (counts.get(c) ?? 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, value]) => ({ name, value, color: catColor(name, categories) }));
+  }, [visible, categories]);
+
   const when =
     data?.generated_at &&
     new Date(data.generated_at).toLocaleString(undefined, {
@@ -66,6 +120,8 @@ export function Trending({
       hour: "2-digit",
       minute: "2-digit",
     });
+
+  const ok = data && !loading && data.status === "ok";
 
   return (
     <div className="mx-auto w-full max-w-[1160px] px-7 py-7">
@@ -91,13 +147,108 @@ export function Trending({
       </div>
 
       {/* meta strip */}
-      {data && data.status === "ok" && (
+      {ok && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-[12.5px] text-faint">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-soft px-3 py-1 font-semibold text-teal-dark">
-            <Flame className="size-3.5" /> {data.items.length} rising now
+            <Flame className="size-3.5" /> {data!.items.length} rising now
           </span>
-          <span>Scanned {data.scanned} niches · Wikipedia pageviews (live)</span>
+          <span>Scanned {data!.scanned} niches · Wikipedia pageviews (live)</span>
           {when && <span>· Updated {when}</span>}
+        </div>
+      )}
+
+      {/* Opportunity Quadrant */}
+      {ok && quadItems.length > 0 && (
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: "easeOut" }}
+          className="mb-5 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]"
+        >
+          <div className="mb-1 flex items-center gap-2">
+            <LayoutGrid className="size-4 text-teal" />
+            <h2 className="font-[family-name:var(--font-sora)] text-[15px] font-bold text-ink">
+              Opportunity map
+            </h2>
+          </div>
+          <p className="mb-3 text-[12.5px] text-muted">
+            Top-right = <strong className="text-ink">rising &amp; already in demand</strong> — the
+            sweet spot. Bubble size = opportunity score.
+          </p>
+          <OpportunityQuadrant items={quadItems} categories={categories} height={420} />
+          <div className="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 border-t border-line pt-3 text-[11.5px] text-muted sm:grid-cols-4">
+            <QuadHint color={HUE.green} t="Rising + wanted" d="High demand, growing — the sweet spot." />
+            <QuadHint color={HUE.blue} t="Established" d="Already in demand, flat growth." />
+            <QuadHint color={HUE.amber} t="Early niche" d="Growing fast, demand still small." />
+            <QuadHint color={HUE.red} t="Cooling" d="Interest slipping year on year." />
+          </div>
+        </motion.section>
+      )}
+
+      {/* movers + category mix */}
+      {ok && visible.length > 0 && (
+        <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-[1.5fr_1fr]">
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: "easeOut" }}
+            className="rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]"
+          >
+            <h3 className="mb-1 text-[12.5px] font-semibold uppercase tracking-wide text-muted">
+              Top movers — year-over-year growth
+            </h3>
+            <p className="mb-3 text-[12px] text-faint">
+              Fastest-rising niches by real YoY pageview growth{cat ? ` in ${cat}` : ""}.
+            </p>
+            <ColumnChart labels={movers.labels} values={movers.values} color={HUE.green} suffix="%" height={248} />
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: "easeOut" }}
+            className="rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]"
+          >
+            <h3 className="mb-1 text-[12.5px] font-semibold uppercase tracking-wide text-muted">
+              Where the growth is
+            </h3>
+            <p className="mb-2 text-[12px] text-faint">Rising niches by category.</p>
+            <DonutChart data={catMix} height={212} centerLabel="niches" />
+            <div className="mt-1 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11.5px]">
+              {catMix.map((c) => (
+                <span key={c.name} className="inline-flex items-center gap-1.5 capitalize text-muted">
+                  <span className="size-2.5 rounded-full" style={{ background: c.color }} /> {c.name}
+                </span>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* filters */}
+      {ok && categories.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <FilterPill active={!cat} onClick={() => setCat(null)} label="All" />
+          {categories.map((c) => (
+            <FilterPill
+              key={c}
+              active={cat === c}
+              onClick={() => setCat(cat === c ? null : c)}
+              label={c}
+              dot={catColor(c, categories)}
+            />
+          ))}
+          <button
+            onClick={() => setOnlyWatch((v) => !v)}
+            className={`ml-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${
+              onlyWatch
+                ? "border-[#c9820a] bg-[#fbf0d9] text-[#c9820a]"
+                : "border-line bg-surface text-muted hover:border-teal hover:text-teal-dark"
+            }`}
+          >
+            <Star className={`size-3.5 ${onlyWatch ? "fill-[#c9820a]" : ""}`} />
+            Watchlist{watch.length ? ` (${watch.length})` : ""}
+          </button>
         </div>
       )}
 
@@ -143,20 +294,68 @@ export function Trending({
           </motion.div>
         )}
 
-        {data && !loading && data.status === "ok" && (
+        {ok && visible.length === 0 && (
           <motion.div
-            key="grid"
+            key="nofilter"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="py-12 text-center text-[13.5px] text-muted"
+          >
+            {onlyWatch
+              ? "Nothing starred yet — tap the ☆ on a niche to add it to your watchlist."
+              : "No niches in this category right now."}
+          </motion.div>
+        )}
+
+        {ok && visible.length > 0 && (
+          <motion.div
+            key={`grid-${cat ?? "all"}-${onlyWatch}`}
             variants={{ show: { transition: { staggerChildren: 0.06 } } }}
             initial="hidden"
             animate="show"
             className="grid grid-cols-[repeat(auto-fill,minmax(330px,1fr))] gap-4"
           >
-            {data.items.map((it, i) => (
-              <Card key={it.query} it={it} rank={i + 1} onResearch={onResearch} />
+            {visible.map((it, i) => (
+              <Card
+                key={it.query}
+                it={it}
+                rank={i + 1}
+                onResearch={onResearch}
+                categories={categories}
+                starred={watch.includes(it.query)}
+                onStar={() => toggleWatch(it.query)}
+              />
             ))}
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* methodology */}
+      {ok && (
+        <section className="mt-6 rounded-2xl border border-line bg-surface-2/60 p-5">
+          <h2 className="font-[family-name:var(--font-sora)] text-[15px] font-bold text-ink">
+            How we find rising niches
+          </h2>
+          <p className="mt-1 max-w-[80ch] text-[12.5px] text-muted">
+            We don&apos;t guess what&apos;s hot. Each cycle we pull live public-interest data and surface only
+            niches whose demand is <em className="not-italic text-teal-dark">accelerating</em> — nothing is hand-picked.
+          </p>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <MethodStep n={1} t="Scan the universe" d="A broad seed list of consumer niches is checked against Wikipedia pageviews (keyless, free, global)." />
+            <MethodStep n={2} t="Measure YoY growth" d="Trailing 12 months vs the prior 12. A rising curve — not raw volume — is what flags a mover." />
+            <MethodStep n={3} t="Score the opportunity" d="Growth is blended with current demand level and consistency into a 0–100 opportunity score." />
+            <MethodStep n={4} t="Rank & verify" d="Only niches clearing the growth floor appear, each with evidence links you can open and check." />
+          </div>
+          <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2 border-t border-line pt-4 text-[12px] sm:grid-cols-2 lg:grid-cols-3">
+            <GlossItem k="YoY growth" v="Change in interest vs the same period last year — strips out seasonality." />
+            <GlossItem k="Demand score" v="How much attention a niche gets right now, 0–100 (volume-based)." />
+            <GlossItem k="Opportunity score" v="Growth × current demand × consistency — rewards rising and already-wanted." />
+            <GlossItem k="Lifecycle stage" v="Emerging → Growing → Peaking — where the niche sits on its curve." />
+            <GlossItem k="Saturation" v="When demand plateaus or dips after a peak — late to enter." />
+            <GlossItem k="Sparkline" v="The mini 12-month interest curve on each card." />
+          </dl>
+        </section>
+      )}
 
       <p className="mt-6 text-center text-[12px] text-faint">
         Real public-interest growth only — we never invent a trend. Verify any item with its
@@ -166,18 +365,81 @@ export function Trending({
   );
 }
 
+function MethodStep({ n, t, d }: { n: number; t: string; d: string }) {
+  return (
+    <div className="rounded-xl border border-line bg-surface p-4">
+      <span className="grid size-6 place-items-center rounded-md bg-teal text-[12px] font-bold text-white">{n}</span>
+      <h3 className="mt-2.5 text-[13.5px] font-semibold text-ink">{t}</h3>
+      <p className="mt-1 text-[12px] leading-relaxed text-muted">{d}</p>
+    </div>
+  );
+}
+
+function GlossItem({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex gap-2">
+      <dt className="shrink-0 font-semibold text-ink">{k}:</dt>
+      <dd className="text-muted">{v}</dd>
+    </div>
+  );
+}
+
+function QuadHint({ color, t, d }: { color: string; t: string; d: string }) {
+  return (
+    <div className="flex items-start gap-2">
+      <span className="mt-[3px] size-2.5 shrink-0 rounded-full" style={{ background: color }} />
+      <span>
+        <b className="text-ink">{t}</b> — {d}
+      </span>
+    </div>
+  );
+}
+
+function FilterPill({
+  active,
+  onClick,
+  label,
+  dot,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  dot?: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold capitalize transition-colors ${
+        active
+          ? "border-teal bg-teal-soft text-teal-dark"
+          : "border-line bg-surface text-muted hover:border-teal hover:text-teal-dark"
+      }`}
+    >
+      {dot && <span className="size-2 rounded-full" style={{ background: dot }} />}
+      {label}
+    </button>
+  );
+}
+
 function Card({
   it,
   rank,
   onResearch,
+  categories,
+  starred,
+  onStar,
 }: {
   it: TrendingItem;
   rank: number;
   onResearch?: (q: string) => void;
+  categories: string[];
+  starred: boolean;
+  onStar: () => void;
 }) {
   return (
     <motion.div
       variants={item}
+      layout
       className="flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)] transition-shadow hover:shadow-[0_10px_30px_rgba(15,27,45,0.08)]"
     >
       <div className="flex items-start gap-3">
@@ -188,22 +450,45 @@ function Card({
           <h3 className="truncate font-[family-name:var(--font-sora)] text-[16.5px] font-bold capitalize text-ink">
             {it.query}
           </h3>
-          <span
-            className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-              stageBadge[it.lifecycle_stage] ?? "bg-surface-2 text-muted"
-            }`}
-          >
-            {it.lifecycle_stage}
-          </span>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <span
+              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                stageBadge[it.lifecycle_stage] ?? "bg-surface-2 text-muted"
+              }`}
+            >
+              {it.lifecycle_stage}
+            </span>
+            {it.category && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium capitalize text-faint">
+                <span
+                  className="size-2 rounded-full"
+                  style={{ background: catColor(it.category, categories) }}
+                />
+                {it.category}
+              </span>
+            )}
+          </div>
         </div>
-        <span className="shrink-0 rounded-full bg-go/10 px-2.5 py-1 text-[13px] font-extrabold text-go">
+        <button
+          onClick={onStar}
+          aria-label={starred ? "Remove from watchlist" : "Add to watchlist"}
+          className={`shrink-0 rounded-lg p-1.5 transition-colors ${
+            starred ? "text-[#c9820a]" : "text-faint hover:text-[#c9820a]"
+          }`}
+        >
+          <Star className={`size-[18px] ${starred ? "fill-[#c9820a]" : ""}`} />
+        </button>
+      </div>
+
+      <div className="mt-2 flex items-center justify-end">
+        <span className="rounded-full bg-go/10 px-2.5 py-1 text-[13px] font-extrabold text-go">
           {it.growth_pct > 0 ? "+" : ""}
-          {it.growth_pct}%
+          {it.growth_pct}% YoY
         </span>
       </div>
 
       {/* sparkline + score */}
-      <div className="mt-4 flex items-center gap-4">
+      <div className="mt-3 flex items-center gap-4">
         <Sparkline values={it.sparkline} />
         <div className="shrink-0 text-right">
           <div className="flex items-center justify-end gap-1 text-[10.5px] font-medium uppercase tracking-wide text-faint">
@@ -267,15 +552,15 @@ function Sparkline({ values }: { values: number[] }) {
     <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="h-[44px] flex-1">
       <defs>
         <linearGradient id={`sp`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#7c3aed" stopOpacity={0.22} />
-          <stop offset="100%" stopColor="#7c3aed" stopOpacity={0} />
+          <stop offset="0%" stopColor="#059669" stopOpacity={0.24} />
+          <stop offset="100%" stopColor="#059669" stopOpacity={0} />
         </linearGradient>
       </defs>
       <polygon points={area} fill="url(#sp)" />
       <polyline
         points={line}
         fill="none"
-        stroke="#7c3aed"
+        stroke="#059669"
         strokeWidth={2}
         strokeLinejoin="round"
         strokeLinecap="round"

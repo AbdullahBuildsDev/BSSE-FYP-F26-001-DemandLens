@@ -2,28 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  Cell,
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { Search, ArrowUpRight, Gauge, Activity, TrendingUp, Percent, Sparkles, Target, Users, Clock, AlertTriangle } from "lucide-react";
+import { Search, ArrowUpRight, Gauge, Activity, TrendingUp, Percent, Sparkles, Target, Users, Clock, AlertTriangle, Compass, GitCompare, FileDown, X, Trophy, Star } from "lucide-react";
 import { fetchDemand, pingHealth, LIFECYCLE, type DemandResult } from "@/lib/api";
+import { DemandGauge, TrendArea, YoYChart, SeasonHeatmap, SignalRadar, CountUp } from "./charts";
+import { useWatchlist } from "@/lib/watchlist";
 
 const EXAMPLES = ["ergonomic office chair", "fidget spinner", "wireless headphones", "LED strip lights"];
 
@@ -55,9 +37,29 @@ export function DemandResearch({
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<DemandResult | null>(null);
 
+  // Compare mode — a second niche shown side-by-side for decision-making.
+  const [cmpOpen, setCmpOpen] = useState(false);
+  const [cmpQ, setCmpQ] = useState("");
+  const [cmpLoading, setCmpLoading] = useState(false);
+  const [cmpData, setCmpData] = useState<DemandResult | null>(null);
+
   useEffect(() => {
     pingHealth().then((ok) => onApi?.(ok));
   }, [onApi]);
+
+  async function analyzeCompare(query: string) {
+    const term = query.trim();
+    if (term.length < 2) return;
+    setCmpLoading(true);
+    setCmpData(null);
+    try {
+      setCmpData(await fetchDemand(term));
+    } catch {
+      /* keep the primary report; compare just stays empty */
+    } finally {
+      setCmpLoading(false);
+    }
+  }
 
   // run a term handed in from another view (e.g. Trending's "Run Demand Research")
   useEffect(() => {
@@ -74,6 +76,9 @@ export function DemandResearch({
     setLoading(true);
     setError(null);
     setData(null);
+    setCmpOpen(false);
+    setCmpData(null);
+    setCmpQ("");
     try {
       const res = await fetchDemand(term);
       setData(res);
@@ -178,16 +183,34 @@ export function DemandResearch({
 
         {data && !loading &&
           (data.status === "insufficient_data" || data.demand_score == null ? (
-            <NoSignal key="nosignal" d={data} />
+            <NoSignal key="nosignal" d={data} onPick={(t) => { setQ(t); analyze(t); }} />
           ) : (
-            <Report key="report" d={data} />
+            <Report
+              key="report"
+              d={data}
+              onPick={(t) => { setQ(t); analyze(t); }}
+              onExport={() => window.print()}
+              compareBar={
+                <CompareBar
+                  open={cmpOpen}
+                  q={cmpQ}
+                  setQ={setCmpQ}
+                  loading={cmpLoading}
+                  hasData={!!cmpData}
+                  onOpen={() => setCmpOpen(true)}
+                  onRun={() => analyzeCompare(cmpQ)}
+                  onClose={() => { setCmpOpen(false); setCmpData(null); setCmpQ(""); }}
+                />
+              }
+              compareStrip={cmpData ? <CompareStrip a={data} b={cmpData} /> : cmpLoading ? <CompareSkeleton /> : null}
+            />
           ))}
       </AnimatePresence>
     </div>
   );
 }
 
-function NoSignal({ d }: { d: DemandResult }) {
+function NoSignal({ d, onPick }: { d: DemandResult; onPick: (t: string) => void }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -207,6 +230,25 @@ function NoSignal({ d }: { d: DemandResult }) {
           <p className="mt-2 text-[12.5px] text-faint">
             No score is shown because no real data was found — we never show a made-up number.
           </p>
+          {d.related_terms && d.related_terms.length > 0 && (
+            <div className="mt-4">
+              <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-muted">
+                <Compass className="size-3.5 text-teal" /> Try a related niche instead:
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {d.related_terms.map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => onPick(t)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[12.5px] capitalize text-muted transition-colors hover:border-teal hover:bg-teal-soft hover:text-teal-dark"
+                  >
+                    {t}
+                    <ArrowUpRight className="size-3" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -241,20 +283,30 @@ function NoSignal({ d }: { d: DemandResult }) {
   );
 }
 
-function Report({ d }: { d: DemandResult }) {
+function Report({
+  d,
+  onPick,
+  onExport,
+  compareBar,
+  compareStrip,
+}: {
+  d: DemandResult;
+  onPick: (t: string) => void;
+  onExport: () => void;
+  compareBar: React.ReactNode;
+  compareStrip: React.ReactNode;
+}) {
+  const [watch, toggleWatch] = useWatchlist();
+  const watched = watch.includes(d.query);
   const stageIdx = LIFECYCLE.indexOf(d.lifecycle_stage);
   const labels =
     d.month_labels && d.month_labels.length === d.interest_series.length
       ? d.month_labels
       : d.interest_series.map((_, i) => `M${i + 1}`);
-  const trend = d.interest_series.map((v, i) => ({ m: labels[i], v }));
 
   const MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const hasYoY = (d.yoy_this?.length ?? 0) === 12 && (d.yoy_last?.length ?? 0) === 12;
   const yoyLabels = labels.slice(-12).map((l) => l.split(" ")[0]);
-  const yoy = hasYoY
-    ? d.yoy_this!.map((v, i) => ({ m: yoyLabels[i] ?? `M${i + 1}`, cur: v, prev: d.yoy_last![i] }))
-    : [];
 
   const season = (d.seasonality ?? []).map((v, i) => ({ m: MONTHS3[i], v }));
   const hasSeason = season.some((s) => s.v > 0);
@@ -278,17 +330,53 @@ function Report({ d }: { d: DemandResult }) {
 
   return (
     <motion.div
+      id="dl-report"
       variants={{ show: { transition: { staggerChildren: 0.07 } } }}
       initial="hidden"
       animate="show"
-      className="mt-5 grid grid-cols-12 gap-4"
+      className="dl-report mt-5 grid grid-cols-12 gap-4"
     >
+      {/* print isolation — only the report prints to PDF */}
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #dl-report, #dl-report * { visibility: visible !important; }
+          #dl-report { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 16px; }
+          .dl-noprint { display: none !important; }
+        }
+      `}</style>
+
+      {/* toolbar: compare + export (hidden in print) */}
+      <motion.div variants={item} className="dl-noprint col-span-12 flex flex-wrap items-center justify-end gap-2">
+        {compareBar}
+        <button
+          onClick={() => toggleWatch(d.query)}
+          className={`inline-flex items-center gap-2 rounded-[10px] border px-3.5 py-2 text-[13px] font-semibold transition-colors ${
+            watched
+              ? "border-[#c9820a] bg-[#fbf0d9] text-[#c9820a]"
+              : "border-line bg-surface text-muted hover:border-teal hover:text-teal-dark"
+          }`}
+        >
+          <Star className={`size-4 ${watched ? "fill-[#c9820a]" : ""}`} /> {watched ? "Watching" : "Watch"}
+        </button>
+        <button
+          onClick={onExport}
+          className="inline-flex items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 py-2 text-[13px] font-semibold text-muted transition-colors hover:border-teal hover:text-teal-dark"
+        >
+          <FileDown className="size-4" /> Export PDF
+        </button>
+      </motion.div>
+
+      {compareStrip}
+
       {/* verdict hero */}
       <motion.div
         variants={item}
         className={`col-span-12 flex items-center gap-6 rounded-2xl bg-gradient-to-br ${verdictBg[d.verdict]} p-6 text-white shadow-[0_10px_30px_rgba(15,27,45,0.08)]`}
       >
-        <Ring value={d.demand_score} />
+        <div className="w-[128px] shrink-0">
+          <DemandGauge value={d.demand_score} verdict={d.verdict} onDark height={128} />
+        </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-[family-name:var(--font-sora)] text-[22px] font-bold">{d.query}</span>
@@ -334,69 +422,39 @@ function Report({ d }: { d: DemandResult }) {
       )}
 
       {/* KPI tiles */}
-      <Kpi icon={Gauge} k="Demand score" v={`${d.demand_score}`} sub="/100 · weighted" />
+      <Kpi icon={Gauge} k="Demand score" v={<CountUp value={d.demand_score} />} sub="/100 · weighted" />
       <Kpi icon={Activity} k="Lifecycle" v={d.lifecycle_stage} sub="48-mo trend" />
       <Kpi icon={TrendingUp} k="Trend" v={d.trend_direction} sub="interest direction" />
-      <Kpi icon={Percent} k="YoY growth" v={`${d.growth_rate_pct > 0 ? "+" : ""}${d.growth_rate_pct}%`} sub="vs last year" accent={d.growth_rate_pct >= 0} />
+      <Kpi
+        icon={Percent}
+        k="YoY growth"
+        v={
+          <span className="inline-flex items-center gap-1">
+            {d.growth_rate_pct >= 0 ? "▲" : "▼"}
+            <CountUp value={Math.abs(d.growth_rate_pct)} decimals={1} prefix={d.growth_rate_pct >= 0 ? "+" : "−"} suffix="%" />
+          </span>
+        }
+        sub="vs last year"
+        accent={d.growth_rate_pct >= 0}
+      />
 
       {/* chart — 24-month interest trend */}
       <motion.div variants={item} className="col-span-8 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]">
         <h3 className="mb-3.5 text-[12.5px] font-semibold uppercase tracking-wide text-muted">Public interest — last {d.interest_series.length} months</h3>
-        <div className="h-[250px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={trend} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
-              <defs>
-                <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#7c3aed" stopOpacity={0.26} />
-                  <stop offset="100%" stopColor="#7c3aed" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} stroke="#eef2f7" />
-              <XAxis dataKey="m" tick={{ fill: "#93a1b5", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={28} />
-              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fill: "#93a1b5", fontSize: 12 }} axisLine={false} tickLine={false} width={34} />
-              <Tooltip
-                contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }}
-                labelStyle={{ color: "#93a1b5" }}
-              />
-              <Area type="monotone" dataKey="v" name="Interest" stroke="#7c3aed" strokeWidth={2.5} fill="url(#g)" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
+        <TrendArea labels={labels} values={d.interest_series} height={250} />
       </motion.div>
 
       {/* signal profile (radar — all angles at once) */}
       <motion.div variants={item} className="col-span-4 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]">
         <h3 className="mb-2 text-[12.5px] font-semibold uppercase tracking-wide text-muted">Signal profile</h3>
-        <div className="h-[244px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <RadarChart data={radar} outerRadius="72%">
-              <PolarGrid stroke="#e2e8f0" />
-              <PolarAngleAxis dataKey="k" tick={{ fill: "#64748b", fontSize: 11 }} />
-              <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-              <Radar name="Score" dataKey="v" stroke="#7c3aed" fill="#7c3aed" fillOpacity={0.25} strokeWidth={2} />
-              <Tooltip contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }} />
-            </RadarChart>
-          </ResponsiveContainer>
-        </div>
+        <SignalRadar dims={radar.map((r) => ({ name: r.k, value: r.v }))} height={244} />
       </motion.div>
 
       {/* year over year */}
       <motion.div variants={item} className="col-span-6 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]">
         <h3 className="mb-3.5 text-[12.5px] font-semibold uppercase tracking-wide text-muted">Year over year</h3>
         {hasYoY ? (
-          <div className="h-[216px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={yoy} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
-                <CartesianGrid vertical={false} stroke="#eef2f7" />
-                <XAxis dataKey="m" tick={{ fill: "#93a1b5", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={10} />
-                <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fill: "#93a1b5", fontSize: 12 }} axisLine={false} tickLine={false} width={34} />
-                <Tooltip contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }} labelStyle={{ color: "#93a1b5" }} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="prev" name="Last year" stroke="#94a3b8" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="cur" name="This year" stroke="#7c3aed" strokeWidth={2.5} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <YoYChart labels={yoyLabels} cur={d.yoy_this!} prev={d.yoy_last!} height={216} />
         ) : (
           <div className="grid h-[216px] place-items-center text-center text-[13px] text-muted">
             <p className="max-w-[34ch]">Not enough history yet for a year-over-year view (needs ~24 months of data).</p>
@@ -410,21 +468,7 @@ function Report({ d }: { d: DemandResult }) {
         <p className="mb-2.5 text-[12px] text-faint">
           {bestIdx >= 0 ? `Interest usually peaks around ${MONTHS3[bestIdx]}.` : "Average interest by calendar month."}
         </p>
-        <div className="h-[186px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={season} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
-              <CartesianGrid vertical={false} stroke="#eef2f7" />
-              <XAxis dataKey="m" tick={{ fill: "#93a1b5", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} />
-              <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tick={{ fill: "#93a1b5", fontSize: 12 }} axisLine={false} tickLine={false} width={34} />
-              <Tooltip cursor={{ fill: "rgba(124,58,237,0.07)" }} contentStyle={{ borderRadius: 10, border: "none", background: "#0f172a", color: "#fff", fontSize: 12 }} labelStyle={{ color: "#93a1b5" }} />
-              <Bar dataKey="v" name="Interest" radius={[4, 4, 0, 0]}>
-                {season.map((_, i) => (
-                  <Cell key={i} fill={i === bestIdx ? "#7c3aed" : "#cbd5e1"} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <SeasonHeatmap values={season.map((s) => s.v)} height={150} />
       </motion.div>
 
       {/* lifecycle track */}
@@ -456,6 +500,33 @@ function Report({ d }: { d: DemandResult }) {
         )}
       </motion.div>
 
+      {/* related niches (real — Google autocomplete) */}
+      {d.related_terms && d.related_terms.length > 0 && (
+        <motion.div variants={item} className="dl-noprint col-span-12 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]">
+          <div className="mb-3 flex items-center gap-2">
+            <span className="grid size-[22px] place-items-center rounded-md bg-teal-soft text-teal-dark">
+              <Compass className="size-3.5" />
+            </span>
+            <h3 className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">
+              Related niches to explore
+            </h3>
+            <span className="text-[11px] text-faint">· real searches people make</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {d.related_terms.map((t) => (
+              <button
+                key={t}
+                onClick={() => onPick(t)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[12.5px] capitalize text-muted transition-colors hover:border-teal hover:bg-teal-soft hover:text-teal-dark"
+              >
+                {t}
+                <ArrowUpRight className="size-3" />
+              </button>
+            ))}
+          </div>
+        </motion.div>
+      )}
+
       {/* evidence */}
       <motion.div variants={item} className="col-span-12 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]">
         <h3 className="mb-3.5 text-[12.5px] font-semibold uppercase tracking-wide text-muted">Evidence — check it yourself</h3>
@@ -480,7 +551,51 @@ function Report({ d }: { d: DemandResult }) {
           ))}
         </div>
       </motion.div>
+
+      {/* methodology — how the score is built */}
+      <motion.section variants={item} className="col-span-12 rounded-2xl border border-line bg-surface-2/60 p-5">
+        <h2 className="font-[family-name:var(--font-sora)] text-[15px] font-bold text-ink">
+          How the demand score is built
+        </h2>
+        <p className="mt-1 max-w-[80ch] text-[12.5px] text-muted">
+          The 0–100 score is a weighted blend of real public-interest signals — never a guess. If a
+          term has no reliable signal, we show no score at all.
+        </p>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Factor c="#2563eb" t="Interest level" d="How much attention the niche gets now, from live Wikipedia pageviews." />
+          <Factor c="#7c3aed" t="12-mo momentum" d="Whether interest is climbing or fading over the last year (YoY)." />
+          <Factor c="#0891b2" t="Consistency" d="Steady demand vs one-off spikes — steadier is safer to stock." />
+          <Factor c="#ea580c" t="Seasonal lift" d="How strongly demand swings by calendar month, and when it peaks." />
+        </div>
+        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2 border-t border-line pt-4 text-[12px] sm:grid-cols-2 lg:grid-cols-3">
+          <Gloss k="Demand score" v="Weighted 0–100 blend of the signals above." />
+          <Gloss k="Verdict" v="GO (strong), WATCH (mixed), AVOID (weak/declining)." />
+          <Gloss k="YoY growth" v="This year vs last year — strips out seasonality." />
+          <Gloss k="Lifecycle" v="Emerging → Growing → Peaking → Declining → Saturated." />
+          <Gloss k="Seasonality" v="Average interest per calendar month, peak highlighted." />
+          <Gloss k="Confidence" v="How much history backs the score (more months = higher)." />
+        </dl>
+      </motion.section>
     </motion.div>
+  );
+}
+
+function Factor({ c, t, d }: { c: string; t: string; d: string }) {
+  return (
+    <div className="rounded-xl border border-line bg-surface p-4">
+      <span className="block size-2.5 rounded-full" style={{ background: c }} />
+      <h3 className="mt-2.5 text-[13.5px] font-semibold text-ink">{t}</h3>
+      <p className="mt-1 text-[12px] leading-relaxed text-muted">{d}</p>
+    </div>
+  );
+}
+
+function Gloss({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex gap-2">
+      <dt className="shrink-0 font-semibold text-ink">{k}:</dt>
+      <dd className="text-muted">{v}</dd>
+    </div>
   );
 }
 
@@ -493,7 +608,7 @@ function Kpi({
 }: {
   icon: React.ElementType;
   k: string;
-  v: string;
+  v: React.ReactNode;
   sub: string;
   accent?: boolean;
 }) {
@@ -513,6 +628,130 @@ function Kpi({
   );
 }
 
+function CompareBar({
+  open,
+  q,
+  setQ,
+  loading,
+  hasData,
+  onOpen,
+  onRun,
+  onClose,
+}: {
+  open: boolean;
+  q: string;
+  setQ: (v: string) => void;
+  loading: boolean;
+  hasData: boolean;
+  onOpen: () => void;
+  onRun: () => void;
+  onClose: () => void;
+}) {
+  if (!open) {
+    return (
+      <button
+        onClick={onOpen}
+        className="inline-flex items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 py-2 text-[13px] font-semibold text-muted transition-colors hover:border-teal hover:text-teal-dark"
+      >
+        <GitCompare className="size-4" /> Compare
+      </button>
+    );
+  }
+  return (
+    <form
+      onSubmit={(e) => { e.preventDefault(); onRun(); }}
+      className="flex items-center gap-2 rounded-[10px] border border-line bg-surface-2 py-1 pl-3 pr-1"
+    >
+      <GitCompare className="size-4 text-teal" />
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        autoFocus
+        placeholder="Compare with another niche…"
+        className="h-8 w-[220px] bg-transparent text-[13px] text-ink outline-none placeholder:text-faint"
+      />
+      <button
+        type="submit"
+        disabled={loading || q.trim().length < 2}
+        className="rounded-[8px] bg-teal px-3 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-teal-dark disabled:opacity-60"
+      >
+        {loading ? "…" : hasData ? "Update" : "Compare"}
+      </button>
+      <button type="button" onClick={onClose} aria-label="Close compare" className="grid size-7 place-items-center rounded-[8px] text-faint hover:text-ink">
+        <X className="size-4" />
+      </button>
+    </form>
+  );
+}
+
+function CompareSkeleton() {
+  return <div className="col-span-12 h-[150px] animate-pulse rounded-2xl bg-slate-200/70" />;
+}
+
+function CmpCell({ d, win }: { d: DemandResult; win: boolean }) {
+  const score = d.demand_score ?? 0;
+  const yoy = d.growth_rate_pct ?? 0;
+  const ok = d.status === "ok" && d.demand_score != null;
+  return (
+    <div className={`relative flex-1 rounded-xl border p-4 ${win ? "border-teal bg-teal-soft/40" : "border-line bg-surface"}`}>
+      {win && (
+        <span className="absolute -top-2.5 left-4 inline-flex items-center gap-1 rounded-full bg-teal px-2 py-0.5 text-[10.5px] font-bold text-white">
+          <Trophy className="size-3" /> Stronger
+        </span>
+      )}
+      <div className="truncate text-[14px] font-bold capitalize text-ink">{d.query}</div>
+      {ok ? (
+        <>
+          <div className="mt-2 flex items-end gap-2">
+            <span className="font-[family-name:var(--font-sora)] text-[30px] font-extrabold leading-none text-ink">{score}</span>
+            <span className="mb-1 text-[11px] text-faint">/100</span>
+            <span className={`mb-0.5 ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${d.verdict === "GO" ? "bg-go/10 text-go" : d.verdict === "AVOID" ? "bg-avoid/10 text-avoid" : "bg-[#fbf0d9] text-[#c9820a]"}`}>
+              {d.verdict}
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <CmpStat k="YoY" v={`${yoy >= 0 ? "+" : ""}${yoy}%`} good={yoy >= 0} />
+            <CmpStat k="Stage" v={d.lifecycle_stage ?? "—"} />
+            <CmpStat k="Trend" v={d.trend_direction ?? "—"} />
+          </div>
+        </>
+      ) : (
+        <p className="mt-3 text-[12.5px] text-muted">No public signal found for this term.</p>
+      )}
+    </div>
+  );
+}
+
+function CmpStat({ k, v, good }: { k: string; v: string; good?: boolean }) {
+  return (
+    <div className="rounded-lg bg-surface-2 px-2 py-1.5">
+      <div className="text-[10px] font-medium uppercase tracking-wide text-faint">{k}</div>
+      <div className={`mt-0.5 truncate text-[12.5px] font-bold ${good === undefined ? "text-ink" : good ? "text-go" : "text-avoid"}`}>{v}</div>
+    </div>
+  );
+}
+
+function CompareStrip({ a, b }: { a: DemandResult; b: DemandResult }) {
+  const sa = a.demand_score ?? -1;
+  const sb = b.demand_score ?? -1;
+  const bothOk = a.status === "ok" && b.status === "ok" && sa >= 0 && sb >= 0;
+  return (
+    <motion.div variants={item} className="col-span-12 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,27,45,0.05)]">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="grid size-[22px] place-items-center rounded-md bg-teal-soft text-teal-dark">
+          <GitCompare className="size-3.5" />
+        </span>
+        <h3 className="text-[12.5px] font-semibold uppercase tracking-wide text-muted">Head-to-head</h3>
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <CmpCell d={a} win={bothOk && sa > sb} />
+        <div className="grid place-items-center text-[12px] font-bold text-faint sm:px-1">VS</div>
+        <CmpCell d={b} win={bothOk && sb > sa} />
+      </div>
+    </motion.div>
+  );
+}
+
 function AiBit({ icon: Icon, k, v }: { icon: React.ElementType; k: string; v: string }) {
   return (
     <div className="flex items-start gap-2.5 rounded-xl border border-line bg-surface p-3">
@@ -527,18 +766,3 @@ function AiBit({ icon: Icon, k, v }: { icon: React.ElementType; k: string; v: st
   );
 }
 
-function Ring({ value }: { value: number }) {
-  return (
-    <div
-      className="grid size-[104px] shrink-0 place-items-center rounded-full"
-      style={{ background: `conic-gradient(#fff ${value}%, rgba(255,255,255,0.22) 0)` }}
-    >
-      <div className="grid size-20 place-items-center rounded-full bg-black/[0.14]">
-        <div className="text-center">
-          <b className="block font-[family-name:var(--font-sora)] text-[30px] font-extrabold leading-none">{value}</b>
-          <small className="text-[10px] opacity-80">/100</small>
-        </div>
-      </div>
-    </div>
-  );
-}

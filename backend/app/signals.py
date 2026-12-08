@@ -294,3 +294,63 @@ def get_interest_series(query: str, n: int = 12) -> Tuple[Optional[List[int]], s
         return None, source, meta
     idx = signal["monthly_index"][-n:]
     return idx, "wikipedia_pageviews", meta
+
+
+# --------------------------------------------------------------------------- #
+# Related niches — Google autocomplete (free, keyless REAL buyer-intent data)
+# --------------------------------------------------------------------------- #
+# Buyer-intent words that mark a suggestion as a *product/niche* worth a look
+# (vs. an informational query like "how to ride an electric bike").
+_INFO_PREFIXES = (
+    "how ", "what ", "why ", "when ", "where ", "who ", "is ", "are ", "can ",
+    "does ", "do ", "vs ", "meaning", "definition",
+)
+# Local/retail-intent noise — not useful *niche* ideas to research.
+_NOISE_SUBSTR = (
+    "near me", "nearby", "for sale", "olx", "price in", "second hand",
+    "used ", "cheap", "coupon", "discount code",
+)
+
+
+def get_related_terms(query: str, limit: int = 8) -> List[str]:
+    """Related product/niche terms from Google autocomplete — real search data.
+
+    Returns a de-duplicated list of suggestion phrases (minus the query itself
+    and pure how-to/question queries). Cached 24h. Never fabricated: on any
+    failure we return an empty list and the caller simply shows no chips.
+    """
+    key = "related|" + query.lower().strip()
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached.get("terms", [])
+
+    q = urllib.parse.quote(query)
+    # gl=us keeps suggestions on the US market (consistent with the Meta Ad
+    # Library / Amazon.com evidence links), not the server's host country.
+    url = f"https://suggestqueries.google.com/complete/search?client=firefox&hl=en&gl=us&q={q}"
+    terms: List[str] = []
+    try:
+        data = _http_get_json(url)  # shape: [query, [suggestions...], ...]
+        raw = data[1] if isinstance(data, list) and len(data) > 1 else []
+        ql = query.lower().strip()
+        seen = set()
+        for s in raw:
+            s = (s or "").strip()
+            sl = s.lower()
+            if not s or sl == ql or sl in seen:
+                continue
+            if any(sl.startswith(p) for p in _INFO_PREFIXES):
+                continue
+            if any(n in sl for n in _NOISE_SUBSTR):
+                continue
+            if len(s) > 48:
+                continue
+            seen.add(sl)
+            terms.append(s)
+            if len(terms) >= limit:
+                break
+    except Exception:
+        terms = []
+
+    _cache_put(key, {"terms": terms})
+    return terms

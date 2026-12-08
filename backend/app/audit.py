@@ -20,27 +20,37 @@ from typing import Dict, List, Optional
 from .models import AuditIssue, ProductAudit, SignalBar, StoreAudit
 
 # Logical field -> accepted column names (case-insensitive) across platforms.
+# Logical field -> accepted column names (case-insensitive) across platforms:
+# Shopify, eBay, Walmart, WooCommerce, Etsy, and generic CSV/Excel exports.
 _FIELDS: Dict[str, List[str]] = {
     "identity": ["Handle", "Item number", "Item ID", "ItemID", "Custom label (SKU)",
                  "Custom label", "CustomLabel", "SKU", "Variant SKU", "Product Id",
-                 "Offer ID", "Seller SKU"],
-    "title": ["Title", "Product Name", "Item Name", "Name", "Product Title", "Listing Title"],
+                 "Offer ID", "Seller SKU", "ID", "post_id"],
+    "title": ["Title", "Product Name", "Item Name", "Name", "Product Title",
+              "Listing Title", "post_title"],
     "body": ["Body (HTML)", "Body HTML", "Body", "Description", "Short Description",
-             "Product Description", "Long Description"],
-    "tags": ["Tags", "Keywords"],
-    "status": ["Status", "Published", "Listing Status"],
+             "Short description", "Product Description", "Long Description",
+             "post_content", "post_excerpt"],
+    "tags": ["Tags", "Keywords", "Categories", "Product Categories", "Tax:product_cat",
+             "Tax:product_tag"],
+    "status": ["Status", "Published", "Listing Status", "post_status"],
     "price": ["Variant Price", "Price", "Current price", "Start price",
-              "Buy It Now price", "Site Price", "Your Price", "Sale Price"],
+              "Buy It Now price", "Site Price", "Your Price", "Sale Price",
+              "Regular price", "sale_price", "regular_price", "_price"],
     "compare_at": ["Variant Compare At Price", "Compare At Price", "MSRP", "MAP",
-                   "Was price", "List Price"],
+                   "Was price", "List Price", "regular_price"],
     "inventory": ["Variant Inventory Qty", "Variant Inventory Quantity",
                   "Available quantity", "Quantity", "Qty", "Inventory", "Stock",
-                  "Quantity Available"],
+                  "Quantity Available", "stock", "In stock?", "_stock"],
     "image": ["Image Src", "Image Source", "Main Image URL", "PicURL", "Picture URL",
-              "Image URL", "Image", "Main Image", "Images"],
+              "Image URL", "Image", "Main Image", "Images", "IMAGE1", "Image 1"],
     "seo_title": ["SEO Title", "Seo Title", "Meta Title"],
     "seo_desc": ["SEO Description", "Seo Description", "Meta Description"],
 }
+
+# Detects Etsy IMAGE1..IMAGE10 / "Image 1" style columns so multi-image, one-row
+# exports (Etsy, some WooCommerce) get a correct image count.
+_IMG_COL_RE = re.compile(r"^(image|img|picture|pic)\s*url?\s*\d*$|^image\s*\d+$", re.I)
 
 # Tokens that mark a real header row (used to skip report preambles / BOM).
 _HEADER_TOKENS = {c.lower() for cands in _FIELDS.values() for c in cands}
@@ -61,6 +71,13 @@ def _num(val) -> Optional[float]:
 
 def _text_len(html: str) -> int:
     return len(_TAG_RE.sub(" ", html or "").strip())
+
+
+def _plain_excerpt(html: str, limit: int = 400) -> str:
+    """Strip HTML tags and collapse whitespace to a short plain-text excerpt."""
+    txt = _TAG_RE.sub(" ", html or "")
+    txt = re.sub(r"\s+", " ", txt).strip()
+    return txt[:limit]
 
 
 class _Resolver:
@@ -90,8 +107,29 @@ class _Resolver:
                     self._map["seo_desc"] = orig
                     break
 
+        # All image-bearing columns (Shopify single col + Etsy IMAGE1..N), minus
+        # non-URL image fields like "Image Alt Text".
+        known_img = {c.lower() for c in _FIELDS["image"]}
+        self.image_cols: List[str] = []
+        for low, orig in lower.items():
+            if "alt" in low:
+                continue
+            if low in known_img or _IMG_COL_RE.match(low):
+                self.image_cols.append(orig)
+
     def has(self, key: str) -> bool:
+        if key == "image":
+            return bool(self.image_cols)
         return key in self._map
+
+    def images_in(self, row: dict) -> List[str]:
+        """Non-empty image URLs across every image column in this row."""
+        out = []
+        for col in self.image_cols:
+            v = (row.get(col, "") or "").strip()
+            if v:
+                out.append(v)
+        return out
 
     def get(self, row: dict, key: str) -> str:
         col = self._map.get(key)
@@ -190,7 +228,8 @@ def _audit_product(res: _Resolver, handle, title, body, tags, seo_title, seo_des
         rec = "Keep"
 
     return ProductAudit(
-        handle=handle, title=t or "(untitled)", price=price, compare_at=compare_at,
+        handle=handle, title=t or "(untitled)", description=_plain_excerpt(body),
+        price=price, compare_at=compare_at,
         inventory=inventory, images=images, listing_score=score,
         recommendation=rec, issues=issues,
     )
@@ -246,8 +285,7 @@ def audit_csv(raw: str, store_name: Optional[str] = None) -> StoreAudit:
             for f in ("title", "body", "tags", "seo_title", "seo_desc"):
                 if not g[f]:
                     g[f] = res.get(row, f).strip()
-            img = res.get(row, "image").strip()
-            if img:
+            for img in res.images_in(row):
                 g["images"].add(img)
             p = _num(res.get(row, "price"))
             if p is not None:

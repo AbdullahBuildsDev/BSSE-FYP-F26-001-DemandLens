@@ -10,7 +10,7 @@ import urllib.parse
 
 from . import ai, db, scoring
 from .models import AiInsight, DemandResult, EvidenceLink, SignalBar
-from .signals import get_demand_signal
+from .signals import get_demand_signal, get_related_terms
 
 
 def _verdict(score: int, stage: str) -> str:
@@ -78,9 +78,12 @@ def analyze_demand(query: str) -> DemandResult:
     query = query.strip()
     signal, source, meta = get_demand_signal(query)
 
+    related = get_related_terms(query)
+
     # No real signal -> honest result, never a sample number.
     if signal is None:
         result = _insufficient(query, meta)
+        result.related_terms = related
         db.save_analysis(result.model_dump())
         return result
 
@@ -132,6 +135,7 @@ def analyze_demand(query: str) -> DemandResult:
         reasoning=reasoning,
         confidence=confidence,
         evidence=_evidence(query),
+        related_terms=related,
         data_source="wikipedia_interest",
         matched_topic=article,
     )

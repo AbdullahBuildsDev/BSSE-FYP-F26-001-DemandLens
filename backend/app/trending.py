@@ -21,6 +21,7 @@ import json
 import os
 import time
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -28,29 +29,61 @@ from . import scoring
 from .models import EvidenceLink, TrendingItem, TrendingResult
 from .signals import get_demand_signal
 
-# Curated universe of consumer niches that (a) sellers actually source and
-# (b) have a resolvable Wikipedia article so the signal is real.
-_SEED_NICHES = [
-    "air fryer", "standing desk", "electric scooter", "resistance bands",
-    "smartwatch", "wireless earbuds", "mechanical keyboard", "robot vacuum",
-    "portable blender", "weighted blanket", "massage gun", "dash cam",
-    "power bank", "espresso machine", "gaming chair", "ring light",
-    "electric bike", "e-reader", "noise-cancelling headphones", "smart ring",
-    "solar generator", "yoga mat", "running shoes", "projector",
-    "creatine", "matcha", "sunscreen", "reusable water bottle",
-    "indoor plant", "pet camera", "cold plunge", "sewing machine",
-    "action camera", "electric toothbrush", "air purifier", "smart doorbell",
-    "cold brew", "protein powder", "foam roller", "kettlebell",
-    "humidifier", "water flosser", "electric kettle", "sous vide",
-    "label maker", "bidet", "smart scale", "travel backpack",
-    "blue light glasses", "posture corrector", "led strip lights", "mini fridge",
-    "car vacuum", "hair dryer brush", "nail drill", "pickleball",
-]
+_SCAN_WORKERS = 12        # parallel Wikipedia fetches (I/O bound, safe under rate limits)
+
+# Curated universe of consumer niches grouped by category. Every entry (a) is a
+# product sellers actually source and (b) resolves to a real Wikipedia article so
+# the demand signal stays real. Categories power the UI filters + quadrant colors.
+_SEED_CATEGORIES: dict[str, list[str]] = {
+    "Fitness": [
+        "resistance bands", "massage gun", "yoga mat", "foam roller", "kettlebell",
+        "creatine", "protein powder", "treadmill", "dumbbell", "jump rope",
+        "pickleball", "exercise bike", "pull up bar", "ab roller", "cold plunge",
+        "weightlifting belt", "running shoes", "compression socks",
+    ],
+    "Home": [
+        "robot vacuum", "air purifier", "weighted blanket", "humidifier", "mini fridge",
+        "standing desk", "led strip lights", "smart doorbell", "space heater", "dehumidifier",
+        "memory foam pillow", "blackout curtains", "indoor plant", "essential oil diffuser",
+        "smart plug", "security camera", "cordless vacuum", "robot mop",
+    ],
+    "Kitchen": [
+        "air fryer", "espresso machine", "portable blender", "electric kettle", "sous vide",
+        "cold brew", "stand mixer", "rice cooker", "ice maker", "food dehydrator",
+        "milk frother", "nugget ice maker", "pizza oven", "waffle maker", "reusable water bottle",
+    ],
+    "Tech": [
+        "smartwatch", "wireless earbuds", "mechanical keyboard", "power bank", "dash cam",
+        "e-reader", "noise-cancelling headphones", "smart ring", "projector", "action camera",
+        "gaming chair", "ring light", "portable monitor", "webcam", "bluetooth speaker",
+        "gaming mouse", "tablet stand", "wireless charger",
+    ],
+    "Beauty": [
+        "electric toothbrush", "water flosser", "hair dryer brush", "nail drill",
+        "led face mask", "gua sha", "jade roller", "hair straightener brush",
+        "beard trimmer", "facial steamer", "hair removal device", "scalp massager",
+    ],
+    "Outdoor": [
+        "electric bike", "electric scooter", "solar generator", "camping tent",
+        "portable power station", "cooler", "hammock", "trail camera",
+        "fishing rod", "paddle board", "hiking backpack", "camping stove",
+    ],
+    "Lifestyle": [
+        "blue light glasses", "posture corrector", "travel backpack", "sewing machine",
+        "label maker", "bidet", "smart scale", "weighted vest", "sleep mask",
+        "journal", "fountain pen", "polaroid camera", "record player", "desk organizer",
+    ],
+    "Pets": [
+        "pet camera", "automatic pet feeder", "dog harness", "cat water fountain",
+        "pet grooming kit", "dog bed", "litter box", "pet carrier",
+    ],
+}
+_SEED_NICHES = [(n, cat) for cat, lst in _SEED_CATEGORIES.items() for n in lst]
 
 _CACHE_DIR = os.path.join(os.path.dirname(__file__), "..", ".cache")
-_CACHE_KEY = "trending_v2"
+_CACHE_KEY = "trending_v3"
 _TTL = 12 * 3600          # 12 hours
-_TOP_N = 9               # how many trending items to surface
+_TOP_N = 12              # how many trending items to surface
 _RISING_STAGES = ("Emerging", "Growing", "Peaking")
 
 
@@ -102,28 +135,47 @@ def _why(stage: str, growth: float, direction: str) -> str:
     return " · ".join(bits) + "."
 
 
+def _opportunity(score: int, yoy: float) -> int:
+    """Composite 0-100: growth-weighted (catch it early) + current demand floor."""
+    growth_component = max(0.0, min(100.0, yoy))     # cap runaway growth at 100
+    opp = 0.6 * growth_component + 0.4 * score
+    return int(round(max(0.0, min(100.0, opp))))
+
+
+def _scan_one(entry: tuple[str, str]) -> Optional[dict]:
+    """Scan a single (niche, category). Returns a candidate dict or None."""
+    niche, category = entry
+    try:
+        signal, _source, _meta = get_demand_signal(niche)
+    except Exception:
+        return None
+    if signal is None:
+        return None
+    idx = signal.get("monthly_index")
+    if not idx:
+        return None
+    score = scoring.demand_score(idx)
+    yoy = scoring.index_yoy_pct(idx)
+    stage = scoring.classify_lifecycle(idx, yoy)
+    direction = scoring.trend_direction(idx)
+    if stage in _RISING_STAGES and yoy > 0:
+        return {
+            "query": niche, "category": category, "topic": signal["article"],
+            "score": score, "yoy": yoy, "stage": stage, "direction": direction,
+            "sparkline": idx[-12:],
+        }
+    return None
+
+
 def _compute() -> TrendingResult:
-    candidates = []
-    scanned = 0
-    for niche in _SEED_NICHES:
-        signal, source, _meta = get_demand_signal(niche)
-        scanned += 1
-        if signal is None:
-            continue
-        idx = signal["monthly_index"]
-        if not idx:
-            continue
-        score = scoring.demand_score(idx)
-        yoy = scoring.index_yoy_pct(idx)
-        stage = scoring.classify_lifecycle(idx, yoy)
-        direction = scoring.trend_direction(idx)
-        # "Trending" = rising, not yet saturated.
-        if stage in _RISING_STAGES and yoy > 0:
-            candidates.append({
-                "query": niche, "topic": signal["article"], "score": score,
-                "yoy": yoy, "stage": stage, "direction": direction,
-                "sparkline": idx[-12:],
-            })
+    # Parallel scan — I/O bound Wikipedia fetches, so threads cut ~150 lookups
+    # from minutes to seconds. Still well under the API's rate limits.
+    candidates: list[dict] = []
+    with ThreadPoolExecutor(max_workers=_SCAN_WORKERS) as pool:
+        for res in pool.map(_scan_one, _SEED_NICHES):
+            if res is not None:
+                candidates.append(res)
+    scanned = len(_SEED_NICHES)
 
     candidates.sort(key=lambda c: c["yoy"], reverse=True)
     top = candidates[:_TOP_N]
@@ -131,24 +183,27 @@ def _compute() -> TrendingResult:
     items: List[TrendingItem] = []
     for c in top:
         items.append(TrendingItem(
-            query=c["query"], topic=c["topic"], demand_score=c["score"],
-            growth_pct=round(c["yoy"], 1), lifecycle_stage=c["stage"],
-            trend_direction=c["direction"], sparkline=c["sparkline"],
-            why=_why(c["stage"], c["yoy"], c["direction"]),
+            query=c["query"], topic=c["topic"], category=c["category"],
+            demand_score=c["score"], growth_pct=round(c["yoy"], 1),
+            opportunity=_opportunity(c["score"], c["yoy"]),
+            lifecycle_stage=c["stage"], trend_direction=c["direction"],
+            sparkline=c["sparkline"], why=_why(c["stage"], c["yoy"], c["direction"]),
             evidence=_evidence(c["query"]),
         ))
+
+    cats = sorted({c["category"] for c in top})
 
     if not items:
         return TrendingResult(
             status="insufficient_data",
             message="No rising niches detected right now. Check back later.",
             generated_at=datetime.now(timezone.utc).isoformat(),
-            scanned=scanned, items=[],
+            scanned=scanned, categories=[], items=[],
         )
     return TrendingResult(
         status="ok",
         generated_at=datetime.now(timezone.utc).isoformat(),
-        scanned=scanned, items=items,
+        scanned=scanned, categories=cats, items=items,
     )
 
 

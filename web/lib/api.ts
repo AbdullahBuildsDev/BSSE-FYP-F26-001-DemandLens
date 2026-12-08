@@ -29,6 +29,7 @@ export type DemandResult = {
   reasoning: string;
   confidence: "high" | "medium" | "low" | "none";
   evidence: EvidenceLink[];
+  related_terms?: string[];
   data_source: string;
   matched_topic?: string | null;
   ai_insight?: AiInsight | null;
@@ -50,6 +51,7 @@ export type AuditIssue = { field: string; severity: "high" | "medium" | "low"; m
 export type ProductAudit = {
   handle: string;
   title: string;
+  description?: string;
   price?: number | null;
   compare_at?: number | null;
   inventory?: number | null;
@@ -57,6 +59,14 @@ export type ProductAudit = {
   listing_score: number;
   recommendation: "Keep" | "Fix" | "Drop";
   issues: AuditIssue[];
+};
+export type ListingRewrite = {
+  status: "ok" | "error";
+  message?: string | null;
+  title: string;
+  description: string;
+  bullets: string[];
+  model?: string | null;
 };
 export type StoreAudit = {
   status: "ok" | "error";
@@ -83,6 +93,20 @@ export async function fetchAudit(csv: string, store?: string): Promise<StoreAudi
   return r.json();
 }
 
+export async function rewriteListing(
+  title: string,
+  description: string,
+  issues: string[],
+): Promise<ListingRewrite> {
+  const r = await fetch(`${API_BASE}/api/rewrite`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, description, issues }),
+  });
+  if (!r.ok) throw new Error(`API ${r.status}`);
+  return r.json();
+}
+
 export async function connectShopify(
   shop: string,
   token: string,
@@ -101,8 +125,10 @@ export async function connectShopify(
 export type TrendingItem = {
   query: string;
   topic: string;
+  category?: string;
   demand_score: number;
   growth_pct: number;
+  opportunity?: number;
   lifecycle_stage: string;
   trend_direction: string;
   sparkline: number[];
@@ -114,12 +140,42 @@ export type TrendingResult = {
   message?: string | null;
   generated_at?: string | null;
   scanned: number;
+  categories?: string[];
   items: TrendingItem[];
 };
 
 export async function fetchTrending(refresh = false): Promise<TrendingResult> {
   const qs = refresh ? "?refresh=true" : "";
   const r = await fetch(`${API_BASE}/api/trending${qs}`);
+  if (!r.ok) throw new Error(`API ${r.status}`);
+  return r.json();
+}
+
+export type HistoryItem = {
+  id: number;
+  query: string;
+  status: string;
+  verdict?: string | null;
+  demand_score?: number | null;
+  data_source?: string | null;
+  created_at?: string | null;
+};
+export type DemandStats = {
+  total_analyses: number;
+  scored: number;
+  insufficient: number;
+  avg_demand_score?: number | null;
+};
+
+export async function fetchHistory(limit = 20): Promise<HistoryItem[]> {
+  const r = await fetch(`${API_BASE}/api/history?limit=${limit}`);
+  if (!r.ok) throw new Error(`API ${r.status}`);
+  const d = await r.json();
+  return (d.items ?? []) as HistoryItem[];
+}
+
+export async function fetchStats(): Promise<DemandStats> {
+  const r = await fetch(`${API_BASE}/api/stats`);
   if (!r.ok) throw new Error(`API ${r.status}`);
   return r.json();
 }

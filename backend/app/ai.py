@@ -153,6 +153,111 @@ def deterministic_insight(r: dict) -> dict:
     }
 
 
+def _rewrite_prompt(title: str, description: str, issues: list) -> str:
+    issue_txt = "\n".join(f"- {i}" for i in issues) if issues else "- (general listing polish)"
+    return (
+        "You are an expert e-commerce copywriter. Rewrite the product listing below "
+        "so it converts better and ranks for search, WITHOUT inventing specs, "
+        "materials, dimensions or claims that aren't supported by the original. If a "
+        "detail is unknown, write benefit-led copy that stays generic rather than "
+        "fabricating a number.\n\n"
+        f"Current title: {title or '(none)'}\n"
+        f"Current description: {description or '(none)'}\n"
+        f"Problems to fix:\n{issue_txt}\n\n"
+        "Return ONLY a JSON object:\n"
+        '  "title": an SEO-friendly title, 45-70 characters,\n'
+        '  "description": 2-3 short benefit-led paragraphs (plain text),\n'
+        '  "bullets": array of 3-5 concise selling-point bullets.\n'
+    )
+
+
+def deterministic_rewrite(title: str, description: str, issues: list) -> dict:
+    """Template-based listing improvement — grounded in the given text, no API.
+
+    Clearly a *draft suggestion*: it restructures and expands what's there into a
+    conversion-friendly shape without inventing specs. Used when Gemini is
+    unavailable so the feature always works.
+    """
+    base = (title or "Product").strip().rstrip(".")
+    # Title: nudge toward the 45-70 char SEO sweet spot without faking specs.
+    new_title = base
+    if len(new_title) < 45:
+        new_title = f"{base} — Premium Quality, Fast Shipping"
+    new_title = new_title[:70]
+
+    desc_src = (description or "").strip()
+    if desc_src:
+        intro = desc_src if len(desc_src) <= 280 else desc_src[:277] + "…"
+        new_desc = (
+            f"{intro}\n\n"
+            f"Why shoppers choose {base}: a dependable pick designed to do its job "
+            "well and arrive ready to use. Add clear photos and the exact specs "
+            "(size, material, what's in the box) to turn more visitors into buyers."
+        )
+    else:
+        new_desc = (
+            f"{base} is built to deliver on what buyers actually want: reliable "
+            "everyday performance and real value for the price.\n\n"
+            "Replace this draft with the concrete details that matter — size, "
+            "material, what's included and the one benefit that sets it apart — so "
+            "shoppers can buy with confidence."
+        )
+
+    bullets = [
+        "Lead the title with the main keyword buyers search for",
+        "State the single biggest benefit in the first line",
+        "List exact specs: size, material, and what's in the box",
+        "Add 3+ clear photos, including a lifestyle shot",
+    ]
+    low = " ".join(issues).lower()
+    if "seo" in low:
+        bullets.append("Fill in the SEO title and meta description for free search traffic")
+    if "price" in low:
+        bullets.append("Set a competitive price and a genuine compare-at to show savings")
+
+    return {
+        "status": "ok",
+        "title": new_title,
+        "description": new_desc,
+        "bullets": bullets[:5],
+        "model": ANALYST_MODEL,
+    }
+
+
+def rewrite_listing(title: str, description: str, issues: list) -> dict:
+    """Improved listing via Gemini when available, else a grounded draft."""
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if key:
+        try:
+            body = {
+                "contents": [{"parts": [{"text": _rewrite_prompt(title, description, issues)}]}],
+                "generationConfig": {"temperature": 0.6, "responseMimeType": "application/json"},
+            }
+            data_bytes = json.dumps(body).encode("utf-8")
+            url = _ENDPOINT.format(m=_MODEL) + "?key=" + urllib.parse.quote(key)
+            req = urllib.request.Request(
+                url, data=data_bytes, headers={"Content-Type": "application/json"}
+            )
+            with urllib.request.urlopen(req, timeout=_TIMEOUT, context=_SSL_CTX) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            text = data["candidates"][0]["content"]["parts"][0]["text"]
+            obj = json.loads(text)
+            new_title = str(obj.get("title", "")).strip()[:120]
+            new_desc = str(obj.get("description", "")).strip()[:1500]
+            bullets = [str(x).strip()[:160] for x in (obj.get("bullets") or []) if str(x).strip()][:5]
+            if new_title or new_desc:
+                return {
+                    "status": "ok",
+                    "title": new_title or (title or "").strip(),
+                    "description": new_desc,
+                    "bullets": bullets,
+                    "model": _MODEL,
+                }
+        except Exception as exc:
+            print(f"[ai] gemini rewrite unavailable ({_MODEL}): {exc}")
+    return deterministic_rewrite(title, description, issues)
+
+
 def generate_insight(r: dict) -> Optional[dict]:
     """Return a dict of AI insights, or None if unavailable (never raises)."""
     key = os.environ.get("GEMINI_API_KEY", "").strip()

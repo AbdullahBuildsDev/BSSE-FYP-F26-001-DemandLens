@@ -1,16 +1,43 @@
-name: keep-warm
+name: Keep API warm & refresh Trending
 
-# Pings the Render free-tier API every ~10 min so it never idles into a cold
-# start. Keeps product search at ~2-4s instead of ~50s on the first request.
+# Free, no-paid-API uptime: GitHub Actions pings the Render free-tier backend so
+# it doesn't cold-start for users, and refreshes the Trending cache daily so the
+# rising-niches feed is always fresh when someone opens the dashboard.
+#
+# Notes:
+# - Scheduled runs fire from the repo's DEFAULT branch only.
+# - GitHub cron is best-effort (can be delayed a few minutes under load) and is
+#   auto-disabled after 60 days of repo inactivity — re-enable from the Actions tab.
+# - Override the API base with an API_BASE repo variable if the URL changes.
+
 on:
   schedule:
-    - cron: "*/10 * * * *"
-  workflow_dispatch: {}
+    - cron: "*/14 * * * *"   # keep-warm: every ~14 min (free dyno sleeps at 15)
+    - cron: "17 3 * * *"     # daily 03:17 UTC: force a fresh Trending scan
+  workflow_dispatch: {}       # allow a manual run from the Actions tab
+
+concurrency:
+  group: keep-warm
+  cancel-in-progress: false
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping /health
+      - name: Resolve API base
+        id: base
+        run: echo "url=${API_BASE:-https://demandlens-api-ol52.onrender.com}" >> "$GITHUB_OUTPUT"
+        env:
+          API_BASE: ${{ vars.API_BASE }}
+
+      - name: Health ping (keep warm)
         run: |
-          curl -sS -m 60 https://demandlens-api-ol52.onrender.com/health || true
+          curl -fsS --max-time 60 --retry 3 --retry-delay 20 \
+            "${{ steps.base.outputs.url }}/health" && echo " — healthy"
+
+      - name: Daily Trending refresh
+        if: github.event.schedule == '17 3 * * *' || github.event_name == 'workflow_dispatch'
+        run: |
+          curl -fsS --max-time 120 --retry 2 --retry-delay 30 \
+            "${{ steps.base.outputs.url }}/api/trending?refresh=true" \
+            -o /dev/null && echo "Trending refreshed"
