@@ -12,7 +12,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 
-export type View = "demand" | "audit" | "trending";
+export type View = "demand" | "audit" | "trending" | "reports";
 
 type Item = { label: string; icon: React.ElementType; view?: View; soon?: boolean };
 
@@ -24,7 +24,7 @@ const INTEL: Item[] = [
   { label: "Product Improvement", icon: Sparkles, soon: true },
 ];
 const WORKSPACE: Item[] = [
-  { label: "Reports", icon: LayoutGrid, soon: true },
+  { label: "Reports", icon: LayoutGrid, view: "reports" },
   { label: "Settings", icon: Settings, soon: true },
 ];
 
@@ -66,7 +66,7 @@ function NavItem({
 
 export function Sidebar({ active, onSelect }: { active: View; onSelect?: (v: View) => void }) {
   return (
-    <aside className="flex h-screen w-[258px] shrink-0 flex-col bg-navy px-3.5 py-5 text-slate-300">
+    <aside className="sticky top-0 flex h-screen max-h-screen w-[258px] shrink-0 flex-col self-start overflow-hidden bg-navy px-3.5 py-5 text-slate-300">
       {/* brand */}
       <div className="flex items-center gap-2.5 px-2 pb-4">
         <span className="grid size-8 place-items-center rounded-[9px] bg-teal text-base">🦉</span>
@@ -98,7 +98,7 @@ export function Sidebar({ active, onSelect }: { active: View; onSelect?: (v: Vie
           Workspace
         </p>
         {WORKSPACE.map((it, i) => (
-          <NavItem key={it.label} item={it} i={i + INTEL.length} active={false} onSelect={onSelect} />
+          <NavItem key={it.label} item={it} i={i + INTEL.length} active={it.view === active} onSelect={onSelect} />
         ))}
       </nav>
 

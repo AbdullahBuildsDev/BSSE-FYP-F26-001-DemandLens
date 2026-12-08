@@ -6,11 +6,13 @@ import { Topbar } from "./topbar";
 import { DemandResearch } from "./demand-research";
 import { StoreAudit } from "./store-audit";
 import { Trending } from "./trending";
+import { Reports } from "./reports";
 
 const CRUMB: Record<View, string> = {
   demand: "Demand Research",
   audit: "Store Audit",
   trending: "Trending",
+  reports: "Reports",
 };
 
 export function AppShell() {
@@ -33,9 +35,11 @@ export function AppShell() {
           {view === "demand" ? (
             <DemandResearch onApi={setOnline} seed={seed} />
           ) : view === "audit" ? (
-            <StoreAudit onApi={setOnline} />
-          ) : (
+            <StoreAudit onApi={setOnline} onResearch={researchFor} />
+          ) : view === "trending" ? (
             <Trending onApi={setOnline} onResearch={researchFor} />
+          ) : (
+            <Reports onApi={setOnline} onResearch={researchFor} />
           )}
         </main>
         <footer className="border-t border-line py-5 text-center text-[12px] text-faint">

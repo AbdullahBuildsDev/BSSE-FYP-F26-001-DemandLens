@@ -33,6 +33,7 @@ class AuditIssue(BaseModel):
 class ProductAudit(BaseModel):
     handle: str
     title: str
+    description: str = ""       # plain-text excerpt (for the AI listing rewrite)
     price: Optional[float] = None
     compare_at: Optional[float] = None
     inventory: Optional[int] = None
@@ -40,6 +41,21 @@ class ProductAudit(BaseModel):
     listing_score: int = 0     # 0-100 listing quality
     recommendation: str        # Keep / Fix / Drop
     issues: List[AuditIssue] = []
+
+
+class RewriteRequest(BaseModel):
+    title: str = ""
+    description: str = ""
+    issues: List[str] = []     # issue messages to address
+
+
+class ListingRewrite(BaseModel):
+    status: str                # ok / error
+    message: Optional[str] = None
+    title: str = ""            # improved SEO title
+    description: str = ""      # improved benefit-led description
+    bullets: List[str] = []    # key selling-point bullets
+    model: Optional[str] = None
 
 
 class StoreAudit(BaseModel):
@@ -54,6 +70,29 @@ class StoreAudit(BaseModel):
     price_stats: dict = {}     # {min, max, avg, missing}
     inventory_stats: dict = {} # {in_stock, out_of_stock, total_units}
     products: List[ProductAudit] = []
+
+
+class TrendingItem(BaseModel):
+    query: str                 # niche/product keyword (used to run Demand Research)
+    topic: str                 # resolved Wikipedia article
+    category: str = ""         # e.g. Fitness / Home / Tech (for filters + quadrant color)
+    demand_score: int = 0      # 0-100
+    growth_pct: float = 0.0    # YoY growth %
+    opportunity: int = 0       # 0-100 composite (growth-weighted + demand)
+    lifecycle_stage: str = ""  # Emerging / Growing / ...
+    trend_direction: str = ""  # Rising / Stable / Falling
+    sparkline: List[int] = []  # recent monthly 0-100 index (~12 points)
+    why: str = ""              # one-line reason it's rising
+    evidence: List[EvidenceLink] = []   # check-it-yourself links (Reddit, Amazon, Trends)
+
+
+class TrendingResult(BaseModel):
+    status: str                # ok / insufficient_data
+    message: Optional[str] = None
+    generated_at: Optional[str] = None   # ISO timestamp the list was built
+    scanned: int = 0           # how many niches were scanned
+    categories: List[str] = []           # distinct categories present (for UI filters)
+    items: List[TrendingItem] = []
 
 
 class DemandResult(BaseModel):
@@ -78,6 +117,7 @@ class DemandResult(BaseModel):
 
     confidence: str            # high / medium / low / none
     evidence: List[EvidenceLink] = []
+    related_terms: List[str] = []           # related niches (Google autocomplete, real)
     data_source: str           # wikipedia_interest / insufficient_data
     matched_topic: Optional[str] = None   # resolved Wikipedia article title
     ai_insight: Optional[AiInsight] = None  # Gemini analyst layer (optional)

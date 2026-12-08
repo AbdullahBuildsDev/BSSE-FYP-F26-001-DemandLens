@@ -12,11 +12,12 @@ from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from . import __version__, db
+from . import __version__, ai, db
 from .audit import audit_csv
 from .demand import analyze_demand
-from .models import DemandResult, StoreAudit
+from .models import DemandResult, ListingRewrite, RewriteRequest, StoreAudit, TrendingResult
 from .shopify import audit_shopify_store
+from .trending import get_trending
 
 # CORS origins from env (comma-separated). Default "*" for the demo; set
 # ALLOW_ORIGINS to the frontend URL(s) in production.
@@ -84,6 +85,27 @@ def connect_shopify(body: ShopifyConnect):
     and is never stored or logged.
     """
     return audit_shopify_store(body.shop, body.token, store_name=body.store)
+
+
+@app.post("/api/rewrite", response_model=ListingRewrite, tags=["audit"])
+def rewrite(body: RewriteRequest):
+    """Service 2 — AI listing rewrite: turn a weak product listing into an
+    improved SEO title + benefit-led description + selling-point bullets.
+    Uses Gemini when a key is set, otherwise a grounded draft (never fabricates
+    specs). Called on-demand per product from the Store Audit table.
+    """
+    try:
+        out = ai.rewrite_listing(body.title, body.description, body.issues)
+        return ListingRewrite(**out)
+    except Exception as exc:
+        return ListingRewrite(status="error", message=f"Rewrite failed: {exc}")
+
+
+@app.get("/api/trending", response_model=TrendingResult, tags=["trending"])
+def trending(refresh: bool = Query(False, description="Force a fresh scan (bypass 12h cache)")):
+    """Module 3 — Trending: rising consumer niches right now, ranked by real
+    Wikipedia year-over-year growth, with check-it-yourself evidence links."""
+    return get_trending(force=refresh)
 
 
 @app.get("/api/history", tags=["demand"])
