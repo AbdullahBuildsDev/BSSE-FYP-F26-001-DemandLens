@@ -64,25 +64,57 @@ export function ConnectSources({
       .join("\n");
   }
 
+  // Turn one file's bytes into audit-ready CSV text, by extension.
+  // Returns the CSV string, or an error message for unsupported types.
+  function bytesToCsv(ext: string, buf: ArrayBuffer): string | { error: string } {
+    if (ext === "xlsx" || ext === "xls") {
+      const wb = XLSX.read(buf, { type: "array" });
+      const sheet = wb.Sheets["Products"] || wb.Sheets[wb.SheetNames[0]];
+      return XLSX.utils.sheet_to_csv(sheet);
+    }
+    if (ext === "pdf" || ext === "doc" || ext === "docx") {
+      return {
+        error:
+          "PDF and Word aren't structured product exports, so there's nothing reliable to audit. Export your catalog as CSV or Excel (.xlsx) and upload that.",
+      };
+    }
+    const text = new TextDecoder("utf-8").decode(buf);
+    return ext === "md" ? mdToCsv(text) : text;
+  }
+
   async function onFile(f: File | undefined | null) {
     if (!f) return;
     const ext = (f.name.split(".").pop() || "").toLowerCase();
     try {
-      if (ext === "xlsx" || ext === "xls") {
-        const buf = await f.arrayBuffer();
-        const wb = XLSX.read(buf, { type: "array" });
-        const sheet = wb.Sheets["Products"] || wb.Sheets[wb.SheetNames[0]];
-        onCsv(XLSX.utils.sheet_to_csv(sheet), cleanName(f.name));
-      } else if (ext === "pdf" || ext === "doc" || ext === "docx") {
-        onError(
-          "PDF and Word aren't structured product exports, so there's nothing reliable to audit. Export your catalog as CSV or Excel (.xlsx) and upload that."
+      // .zip (e.g. a Walmart Item Report export) — unzip in the browser and
+      // audit the first CSV/Excel inside. Nothing is uploaded anywhere.
+      if (ext === "zip") {
+        const JSZip = (await import("jszip")).default;
+        const zip = await JSZip.loadAsync(await f.arrayBuffer());
+        const entry = Object.values(zip.files).find(
+          (e) =>
+            !e.dir &&
+            !e.name.startsWith("__MACOSX") &&
+            /\.(csv|tsv|txt|xlsx|xls|md)$/i.test(e.name)
         );
-      } else {
-        const text = await f.text();
-        onCsv(ext === "md" ? mdToCsv(text) : text, cleanName(f.name));
+        if (!entry) {
+          onError(
+            "That .zip has no product export inside. It should contain a CSV or Excel (.xlsx) file — like a Walmart Item Report or Shopify export."
+          );
+          return;
+        }
+        const innerExt = (entry.name.split(".").pop() || "").toLowerCase();
+        const out = bytesToCsv(innerExt, await entry.async("arraybuffer"));
+        if (typeof out === "object") onError(out.error);
+        else onCsv(out, cleanName(f.name));
+        return;
       }
+
+      const out = bytesToCsv(ext, await f.arrayBuffer());
+      if (typeof out === "object") onError(out.error);
+      else onCsv(out, cleanName(f.name));
     } catch {
-      onError("Couldn't read that file. Try a CSV or Excel (.xlsx) export.");
+      onError("Couldn't read that file. Try a CSV, Excel (.xlsx) or .zip export.");
     }
   }
 
@@ -201,11 +233,11 @@ export function ConnectSources({
                 <Upload className="size-5" />
               </div>
               <p className="text-[14px] font-semibold text-ink">Drop your product export here</p>
-              <p className="mt-1 text-[12.5px] text-muted">CSV, Excel (.xlsx), TSV or Markdown — Shopify, eBay or Walmart.</p>
+              <p className="mt-1 text-[12.5px] text-muted">CSV, Excel (.xlsx), TSV, Markdown or .zip — Shopify, eBay or Walmart.</p>
               <input
                 ref={fileRef}
                 type="file"
-                accept=".csv,.tsv,.txt,.md,.xlsx,.xls,text/csv"
+                accept=".csv,.tsv,.txt,.md,.xlsx,.xls,.zip,text/csv,application/zip"
                 className="hidden"
                 onChange={(e) => onFile(e.target.files?.[0])}
               />
