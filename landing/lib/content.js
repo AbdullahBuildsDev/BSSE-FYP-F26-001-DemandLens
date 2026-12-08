@@ -49,19 +49,23 @@ export const why = mk("/why", [
     points: ["Research demand", "Audit your store", "Find trends and suppliers", "Improve your products"] },
 ]);
 
+/* Everything now lives on one page — menu items scroll to homepage sections. */
+const anchor = { services: "/#services", how: "/#how", why: "/#why" };
+const toAnchor = (items, a) => items.map((it) => ({ ...it, href: it.slug ? a : it.href }));
+
 export const menus = {
-  services: { label: "Services", base: "/services", items: services,
-    intro: { title: "One platform, 5 services", text: "Everything a seller needs before they spend.", cta: { label: "Explore all services", href: "/services" } } },
-  how: { label: "How it works", base: "/how-it-works", items: how,
-    intro: { title: "From guess to decision", text: "Real signals in, a clear verdict out.", cta: { label: "See how it works", href: "/how-it-works" } } },
-  why: { label: "Why DemandLens", base: "/why", items: why,
-    intro: { title: "Not another product-list tool", text: "DemandLens validates your choice, with proof.", cta: { label: "Why DemandLens", href: "/why" } } },
+  services: { label: "Services", items: toAnchor(services, anchor.services),
+    intro: { title: "One platform, 5 services", text: "Everything a US ecommerce seller needs before they spend.", cta: { label: "Explore all services", href: anchor.services } } },
+  how: { label: "How it works", items: toAnchor(how, anchor.how),
+    intro: { title: "From guess to decision", text: "Real signals in, a clear verdict out.", cta: { label: "See how it works", href: anchor.how } } },
+  why: { label: "Why DemandLens", items: toAnchor(why, anchor.why),
+    intro: { title: "Not another product-list tool", text: "DemandLens validates your choice, with proof.", cta: { label: "Why DemandLens", href: anchor.why } } },
 };
 
 export const footerCols = [
-  ["Product", [["Demand Research", "/services/demand-research"], ["Store Audit", "/services/store-audit"], ["Trending", "/services/trending"], ["Sourcing", "/services/sourcing"]]],
-  ["Company", [["About", "/about"], ["How it works", "/how-it-works"], ["Pricing", "/pricing"], ["Contact", "/contact"]]],
-  ["Resources", [["Blog", "/blog"], ["Docs", "/docs"], ["Case studies", "/case-studies"], ["Support", "/support"]]],
+  ["Product", [["Demand Research", "/#services"], ["Store Audit", "/#services"], ["Trending", "/#services"], ["Sourcing", "/#services"]]],
+  ["Company", [["About", "/about"], ["How it works", "/#how"], ["Pricing", "/pricing"], ["Contact", "/contact"]]],
+  ["Resources", [["Blog", "/blog"], ["Docs", "/docs"], ["Case studies", "/demo"], ["Support", "/support"]]],
 ];
 
 const start = { label: "Start free", href: "/app" };
