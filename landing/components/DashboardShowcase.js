@@ -197,6 +197,115 @@ function QueryReport() {
   );
 }
 
+/* ---- Connected store overview (eBay / Shopify Seller-Hub style) ---- */
+const SALES_BARS = [2.1, 8.4, 1.2, 0, 4.6, 5.1, 0, 1.8, 0, 3.2, 0, 0.6, 2.4, 0, 1.1, 3.6];
+const SALES_PERIODS = [
+  ["Today", "$0.00", null, false],
+  ["Last 7 days", "$980.40", null, false],
+  ["Last 31 days", "$18,420.65", "+54.2%", false],
+  ["Last 90 days", "$47,310.22", null, false],
+];
+const LISTINGS = [
+  ["Active listings", "6,120", null, false], ["Drafts", "14", null, false],
+  ["With questions", "5", null, false], ["Buy It Now renewing", "380", null, false],
+  ["Scheduled", "0", null, false], ["Unsold / not relisted", "64", null, false],
+];
+const TRAFFIC = [
+  ["Listing impressions", "1.58M", "+11.4%", false],
+  ["Click-through rate", "0.6%", "+0.1 pts", false],
+  ["Listing page views", "17,900", "−12.3%", true],
+  ["Sales conversion rate", "0.2%", "+0.0 pts", false],
+];
+const SELLER = [
+  ["Transaction defect rate", "0.1%", null, false], ["Late shipment rate", "0.00%", null, false],
+  ["Tracking uploaded on time", "99.8%", null, false], ["Cases without resolution", "0.00%", null, false],
+];
+const FEEDBACK_RECENT = [
+  "Fast delivery, exactly as described",
+  "Great communication — thank you!",
+  "Would buy from this seller again",
+];
+
+function MiniBars({ data, color }) {
+  const max = Math.max(...data, 1);
+  return (
+    <div className="flex h-16 items-end gap-[3px]">
+      {data.map((v, i) => (
+        <div
+          key={i}
+          className="flex-1 rounded-t-[2px] chart-reveal"
+          style={{ height: `${Math.max(4, (v / max) * 100)}%`, background: v > 0 ? color : "#e4e4e7" }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function MetricRow({ k, v, g, down }) {
+  return (
+    <div className="flex items-center justify-between border-b border-[#f1f1f1] py-1.5 text-[12.5px] last:border-0">
+      <span style={{ color: INK }}>{k}</span>
+      <span className="flex items-center gap-2">
+        {g && <span className="font-semibold" style={{ color: down ? ROSE : POS }}>{down ? "↘" : "↗"} {g}</span>}
+        <span className="font-semibold" style={{ color: MUTED }}>{v}</span>
+      </span>
+    </div>
+  );
+}
+
+function Col({ label, badge, badgeColor, children }) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-[12px] font-semibold" style={{ color: FAINT }}>{label}</span>
+        {badge && (
+          <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: badgeColor ? "#e7f3ec" : "transparent", color: badgeColor || POS }}>
+            {badge}
+          </span>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function StoreOverview() {
+  return (
+    <Card title="Connected store overview" info="A live snapshot of any store you connect — Shopify, eBay or Walmart.">
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Col label="Sales · last 31 days" badge="↗ +54.2%" badgeColor={POS}>
+          <MiniBars data={SALES_BARS} color={`linear-gradient(180deg, ${VIO}, ${VIO_DEEP})`} />
+          <div className="mt-2">
+            {SALES_PERIODS.map(([k, v, g, d]) => <MetricRow key={k} k={k} v={v} g={g} down={d} />)}
+          </div>
+        </Col>
+        <Col label="Listings">
+          {LISTINGS.map(([k, v, g, d]) => <MetricRow key={k} k={k} v={v} g={g} down={d} />)}
+        </Col>
+        <Col label="Traffic">
+          {TRAFFIC.map(([k, v, g, d]) => <MetricRow key={k} k={k} v={v} g={g} down={d} />)}
+        </Col>
+      </div>
+
+      <div className="mt-5 grid gap-5 border-t border-[#eee] pt-4 md:grid-cols-2">
+        <Col label="Seller level (US)" badge="Above Standard" badgeColor={POS}>
+          {SELLER.map(([k, v, g, d]) => <MetricRow key={k} k={k} v={v} g={g} down={d} />)}
+        </Col>
+        <Col label="Feedback" badge="98.9% positive" badgeColor={INK}>
+          <div className="space-y-2 pt-0.5">
+            {FEEDBACK_RECENT.map((t, i) => (
+              <div key={i} className="flex items-start gap-2 text-[12.5px]" style={{ color: INK }}>
+                <span className="mt-[2px]" style={{ color: POS }}>●</span>
+                <span>{t}</span>
+              </div>
+            ))}
+          </div>
+        </Col>
+      </div>
+    </Card>
+  );
+}
+
 export default function DashboardShowcase() {
   return (
     <section className="pt-4">
@@ -215,6 +324,7 @@ export default function DashboardShowcase() {
             <span className="ml-auto rounded-full bg-white/5 px-2.5 py-0.5 text-[10.5px] text-muted">Sample data</span>
           </div>
           <div className="space-y-3 bg-[#f3f3f4] p-4 sm:p-5">
+            <StoreOverview />
             <TopPerformers />
             <Cohort />
             <div className="grid gap-3 md:grid-cols-2">
