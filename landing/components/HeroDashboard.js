@@ -12,8 +12,6 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /* demand index — illustrative product UI (this is a styled app mockup) */
 const CUR = [46, 51, 49, 57, 62, 60, 69, 73, 71, 80, 86, 92];
 const PREV = [38, 41, 40, 44, 47, 46, 51, 53, 52, 56, 59, 61];
-/* monthly demand volume (same 0–100 scale) shown as gradient columns */
-const VOL = [40, 47, 44, 52, 58, 54, 63, 70, 66, 74, 81, 88];
 
 /* ---- tiny sparkline for the stat chips ---- */
 function Spark({ data, color, w = 90, h = 26 }) {
@@ -35,13 +33,13 @@ function Spark({ data, color, w = 90, h = 26 }) {
   );
 }
 
-/* ---- the centerpiece: a big, smooth, gradient area chart (Shopify-analytics feel) ---- */
+/* ---- the centerpiece: a clean Shopify-analytics area chart (this year vs last) ---- */
 function DemandChart() {
   const id = useId().replace(/:/g, "");
   const [hover, setHover] = useState(null);
-  const W = 680, H = 250, padL = 30, padT = 12, padB = 26;
+  const W = 680, H = 250, padL = 30, padT = 14, padB = 24;
   const plotW = W - padL, plotH = H - padT - padB;
-  const max = Math.max(...CUR, ...PREV) * 1.08;
+  const max = Math.max(...CUR, ...PREV) * 1.1;
   const X = (i) => padL + (i / (CUR.length - 1)) * plotW;
   const Y = (v) => padT + plotH - (v / max) * plotH;
 
@@ -55,10 +53,7 @@ function DemandChart() {
   };
   const curLine = smooth(CUR);
   const area = `${curLine} L${X(CUR.length - 1)},${padT + plotH} L${padL},${padT + plotH} Z`;
-  const ticks = [0, 0.25, 0.5, 0.75, 1];
-  const baseY = padT + plotH;
-  const slot = plotW / (CUR.length - 1);
-  const barW = Math.min(slot * 0.46, 20);
+  const ticks = [0, 0.5, 1];
 
   const move = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -74,57 +69,36 @@ function DemandChart() {
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
           <defs>
             <linearGradient id={`fill${id}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={VIOLET} stopOpacity=".40" />
-              <stop offset="55%" stopColor={VIOLET} stopOpacity=".12" />
+              <stop offset="0%" stopColor={VIOLET} stopOpacity=".28" />
+              <stop offset="60%" stopColor={VIOLET} stopOpacity=".08" />
               <stop offset="100%" stopColor={VIOLET} stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id={`stroke${id}`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor={SKY} />
-              <stop offset="55%" stopColor={VIOLET} />
-              <stop offset="100%" stopColor="#c084fc" />
-            </linearGradient>
-            <filter id={`glow${id}`} x="-20%" y="-50%" width="140%" height="200%">
-              <feGaussianBlur stdDeviation="5" result="b" />
-              <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-            </filter>
-            <linearGradient id={`bar${id}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={VIOLET} stopOpacity=".55" />
-              <stop offset="100%" stopColor={VIOLET} stopOpacity=".06" />
             </linearGradient>
           </defs>
 
-          {/* horizontal gridlines + y labels */}
+          {/* subtle horizontal gridlines + y labels (Shopify-style minimal) */}
           {ticks.map((t) => {
             const y = padT + plotH - t * plotH;
             return (
               <g key={t}>
-                <line x1={padL} x2={W} y1={y} y2={y} stroke="#ffffff" strokeOpacity={t === 0 ? ".12" : ".05"} vectorEffect="non-scaling-stroke" />
-                <text x={padL - 8} y={y + 3} textAnchor="end" className="fill-zinc-500" style={{ fontSize: 10 }}>{Math.round(t * max)}</text>
+                <line x1={padL} x2={W} y1={y} y2={y} stroke="#ffffff" strokeOpacity={t === 0 ? ".10" : ".045"} vectorEffect="non-scaling-stroke" />
+                <text x={padL - 8} y={y + 3} textAnchor="end" className="fill-zinc-600" style={{ fontSize: 10 }}>{Math.round(t * max)}</text>
               </g>
             );
           })}
 
-          {/* monthly demand volume — gradient columns */}
           <g className="chart-reveal">
-            {VOL.map((v, i) => {
-              const y = Y(v);
-              return <rect key={i} x={X(i) - barW / 2} y={y} width={barW} height={Math.max(0, baseY - y)} rx="3" fill={`url(#bar${id})`} />;
-            })}
-          </g>
-
-          <g className="chart-reveal">
-            {/* last year — muted dashed */}
-            <path d={smooth(PREV)} fill="none" stroke="#6b7280" strokeWidth="2" strokeDasharray="5 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            {/* this year — gradient filled + glowing gradient stroke */}
+            {/* last year — muted dashed comparison line */}
+            <path d={smooth(PREV)} fill="none" stroke="#71717a" strokeWidth="1.75" strokeDasharray="4 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            {/* this year — soft area + clean solid line */}
             <path d={area} fill={`url(#fill${id})`} />
-            <path d={curLine} fill="none" stroke={`url(#stroke${id})`} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" filter={`url(#glow${id})`} />
+            <path d={curLine} fill="none" stroke={VIOLET} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           </g>
         </svg>
 
         {hover !== null && (
           <>
-            <div className="pointer-events-none absolute inset-y-0 w-px" style={{ left: `${hx}%`, background: "linear-gradient(to bottom, rgba(124,92,255,.6), transparent)" }} />
-            <div className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white" style={{ left: `${hx}%`, top: `${hy}%`, background: VIOLET, boxShadow: "0 0 16px rgba(124,92,255,.9)" }} />
+            <div className="pointer-events-none absolute inset-y-0 w-px" style={{ left: `${hx}%`, background: "linear-gradient(to bottom, rgba(124,92,255,.5), transparent)" }} />
+            <div className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white" style={{ left: `${hx}%`, top: `${hy}%`, background: VIOLET, boxShadow: "0 0 10px rgba(124,92,255,.7)" }} />
             <div className="pointer-events-none absolute top-0 -translate-x-1/2 whitespace-nowrap rounded-lg border border-line bg-ink/95 px-3 py-1.5 text-xs shadow-xl backdrop-blur" style={{ left: `${Math.min(86, Math.max(14, hx))}%` }}>
               <span className="text-muted">{MONTHS[hover]}</span> · <b className="text-white">{CUR[hover]}</b>
               <span className="ml-1.5 text-emerald-400">+{CUR[hover] - PREV[hover]}</span>
@@ -137,9 +111,8 @@ function DemandChart() {
         {MONTHS.map((l) => <span key={l}>{l[0]}</span>)}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-muted">
-        <span className="flex items-center gap-1.5"><span className="h-1.5 w-4 rounded-full" style={{ background: `linear-gradient(90deg, ${SKY}, ${VIOLET})` }} /> Index trend</span>
-        <span className="flex items-center gap-1.5"><span className="h-3 w-2.5 rounded-sm" style={{ background: `linear-gradient(to bottom, ${VIOLET}, rgba(124,92,255,.15))` }} /> Monthly demand</span>
-        <span className="flex items-center gap-1.5"><span className="h-px w-4" style={{ borderTop: "2px dashed #6b7280" }} /> Last year</span>
+        <span className="flex items-center gap-1.5"><span className="h-[3px] w-4 rounded-full" style={{ background: VIOLET }} /> This year</span>
+        <span className="flex items-center gap-1.5"><span className="h-px w-4" style={{ borderTop: "2px dashed #71717a" }} /> Last year</span>
       </div>
     </div>
   );
