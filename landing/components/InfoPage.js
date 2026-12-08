@@ -6,7 +6,7 @@ import SpotCard from "./SpotCard";
 import ContactForm from "./ContactForm";
 import Icon from "./Icon";
 
-export default function InfoPage({ badge, title, intro, bullets, sections = [], cards, cardsTitle, cta, form, preview, previewLabel = "app.demandlens.com", previewCaption }) {
+export default function InfoPage({ badge, title, intro, bullets, sections = [], cards, cardsTitle, cta, form, preview, previewLabel = "app.demandlens.com", previewCaption, extra }) {
   return (
     <>
       <Navbar />
@@ -71,6 +71,7 @@ export default function InfoPage({ badge, title, intro, bullets, sections = [], 
             </div>
           )}
           {form === "contact" && <Reveal><ContactForm /></Reveal>}
+          {extra}
         </section>
       </main>
       <Footer />

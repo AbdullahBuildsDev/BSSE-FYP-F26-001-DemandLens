@@ -1,5 +1,6 @@
 import InfoPage from "@/components/InfoPage";
 import HeroDashboard from "@/components/HeroDashboard";
+import DashboardShowcase from "@/components/DashboardShowcase";
 import { why } from "@/lib/content";
 
 export const metadata = {
@@ -30,6 +31,7 @@ export default function Page() {
       ]}
       cards={why}
       cardsTitle="What makes DemandLens different"
+      extra={<DashboardShowcase />}
       cta={{ label: "Start free", href: "/app" }}
     />
   );
