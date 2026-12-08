@@ -42,16 +42,19 @@ export function Trending({
   const [onlyWatch, setOnlyWatch] = useState(false);
   const [watch, toggleWatch] = useWatchlist();
 
-  async function load(refresh = false) {
+  async function load(refresh = false, soft = false) {
     if (refresh) setRefreshing(true);
-    else setLoading(true);
+    else if (!soft) setLoading(true);
     setError(null);
     try {
       const res = await fetchTrending(refresh);
       setData(res);
+      try {
+        localStorage.setItem("dl_trending_v1", JSON.stringify(res));
+      } catch {}
       onApi?.(true);
     } catch {
-      setError("Couldn't reach the DemandLens API. Please try again.");
+      if (!soft) setError("Couldn't reach the DemandLens API. Please try again.");
       onApi?.(false);
     } finally {
       setLoading(false);
@@ -61,7 +64,21 @@ export function Trending({
 
   useEffect(() => {
     pingHealth().then((ok) => onApi?.(ok));
-    load(false);
+    // Show the last result instantly from cache so the engine's cold start
+    // never leaves the page on empty skeletons, then refresh in the background.
+    let hadCache = false;
+    try {
+      const raw = localStorage.getItem("dl_trending_v1");
+      if (raw) {
+        const cached = JSON.parse(raw) as TrendingResult;
+        if (cached?.items?.length) {
+          setData(cached);
+          setLoading(false);
+          hadCache = true;
+        }
+      }
+    } catch {}
+    load(false, hadCache);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -254,15 +271,16 @@ export function Trending({
 
       <AnimatePresence mode="wait">
         {loading && (
-          <motion.div
-            key="load"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="grid grid-cols-[repeat(auto-fill,minmax(330px,1fr))] gap-4"
-          >
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="h-[228px] animate-pulse rounded-2xl bg-slate-200/70" />
-            ))}
+          <motion.div key="load" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <p className="mb-3 flex items-center gap-2 text-[12.5px] text-muted">
+              <RefreshCw className="size-3.5 animate-spin text-teal" />
+              Scanning live public-interest data… the first load can take a few seconds.
+            </p>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(330px,1fr))] gap-4">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="h-[228px] animate-pulse rounded-2xl bg-slate-200/70" />
+              ))}
+            </div>
           </motion.div>
         )}
 
@@ -332,28 +350,43 @@ export function Trending({
 
       {/* methodology */}
       {ok && (
-        <section className="mt-6 rounded-2xl border border-line bg-surface-2/60 p-5">
-          <h2 className="font-[family-name:var(--font-sora)] text-[15px] font-bold text-ink">
-            How we find rising niches
-          </h2>
-          <p className="mt-1 max-w-[80ch] text-[12.5px] text-muted">
-            We don&apos;t guess what&apos;s hot. Each cycle we pull live public-interest data and surface only
-            niches whose demand is <em className="not-italic text-teal-dark">accelerating</em> — nothing is hand-picked.
-          </p>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <MethodStep n={1} t="Scan the universe" d="A broad seed list of consumer niches is checked against Wikipedia pageviews (keyless, free, global)." />
-            <MethodStep n={2} t="Measure YoY growth" d="Trailing 12 months vs the prior 12. A rising curve — not raw volume — is what flags a mover." />
-            <MethodStep n={3} t="Score the opportunity" d="Growth is blended with current demand level and consistency into a 0–100 opportunity score." />
-            <MethodStep n={4} t="Rank & verify" d="Only niches clearing the growth floor appear, each with evidence links you can open and check." />
+        <section className="relative mt-6 overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-[#faf5ff] via-surface to-[#eef4ff] p-6 sm:p-8">
+          {/* soft gradient blobs */}
+          <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-[radial-gradient(circle,rgba(124,58,237,0.14),transparent_70%)]" />
+          <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-10 size-56 rounded-full bg-[radial-gradient(circle,rgba(37,99,235,0.12),transparent_70%)]" />
+
+          <div className="relative">
+            <span className="inline-block bg-gradient-to-r from-[#7c3aed] to-[#2563eb] bg-clip-text text-[11px] font-bold uppercase tracking-[0.14em] text-transparent">
+              Methodology
+            </span>
+            <h2 className="mt-2 font-[family-name:var(--font-sora)] text-[22px] font-extrabold text-ink">
+              How we find rising niches
+            </h2>
+            <p className="mt-1.5 max-w-[80ch] text-[13px] text-muted">
+              We don&apos;t guess what&apos;s hot. Each cycle we pull live public-interest data and surface only
+              niches whose demand is{" "}
+              <em className="bg-gradient-to-r from-[#7c3aed] to-[#2563eb] bg-clip-text font-semibold not-italic text-transparent">
+                accelerating
+              </em>{" "}
+              — nothing is hand-picked.
+            </p>
+
+            <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              <MethodStep n={1} grad="from-[#7c3aed] to-[#4c2fb3]" t="Scan the universe" d="A broad seed list of consumer niches is checked against Wikipedia pageviews (keyless, free, global)." />
+              <MethodStep n={2} grad="from-[#2563eb] to-[#0891b2]" t="Measure YoY growth" d="Trailing 12 months vs the prior 12. A rising curve — not raw volume — is what flags a mover." />
+              <MethodStep n={3} grad="from-[#059669] to-[#0891b2]" t="Score the opportunity" d="Growth is blended with current demand level and consistency into a 0–100 opportunity score." />
+              <MethodStep n={4} grad="from-[#d97706] to-[#ea580c]" t="Rank & verify" d="Only niches clearing the growth floor appear, each with evidence links you can open and check." />
+            </div>
+
+            <dl className="mt-6 grid grid-cols-1 gap-x-6 gap-y-3 border-t border-line/80 pt-5 text-[12px] sm:grid-cols-2 lg:grid-cols-3">
+              <GlossItem c="#7c3aed" k="YoY growth" v="Change in interest vs the same period last year — strips out seasonality." />
+              <GlossItem c="#2563eb" k="Demand score" v="How much attention a niche gets right now, 0–100 (volume-based)." />
+              <GlossItem c="#0891b2" k="Opportunity score" v="Growth × current demand × consistency — rewards rising and already-wanted." />
+              <GlossItem c="#059669" k="Lifecycle stage" v="Emerging → Growing → Peaking — where the niche sits on its curve." />
+              <GlossItem c="#d97706" k="Saturation" v="When demand plateaus or dips after a peak — late to enter." />
+              <GlossItem c="#db2777" k="Sparkline" v="The mini 12-month interest curve on each card." />
+            </dl>
           </div>
-          <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2 border-t border-line pt-4 text-[12px] sm:grid-cols-2 lg:grid-cols-3">
-            <GlossItem k="YoY growth" v="Change in interest vs the same period last year — strips out seasonality." />
-            <GlossItem k="Demand score" v="How much attention a niche gets right now, 0–100 (volume-based)." />
-            <GlossItem k="Opportunity score" v="Growth × current demand × consistency — rewards rising and already-wanted." />
-            <GlossItem k="Lifecycle stage" v="Emerging → Growing → Peaking — where the niche sits on its curve." />
-            <GlossItem k="Saturation" v="When demand plateaus or dips after a peak — late to enter." />
-            <GlossItem k="Sparkline" v="The mini 12-month interest curve on each card." />
-          </dl>
         </section>
       )}
 
@@ -365,21 +398,27 @@ export function Trending({
   );
 }
 
-function MethodStep({ n, t, d }: { n: number; t: string; d: string }) {
+function MethodStep({ n, t, d, grad }: { n: number; t: string; d: string; grad: string }) {
   return (
-    <div className="rounded-xl border border-line bg-surface p-4">
-      <span className="grid size-6 place-items-center rounded-md bg-teal text-[12px] font-bold text-white">{n}</span>
-      <h3 className="mt-2.5 text-[13.5px] font-semibold text-ink">{t}</h3>
+    <div className="group relative overflow-hidden rounded-2xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(15,27,45,0.05)] transition-shadow hover:shadow-[0_10px_30px_rgba(15,27,45,0.08)]">
+      <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${grad}`} />
+      <span className={`grid size-8 place-items-center rounded-lg bg-gradient-to-br ${grad} text-[13px] font-bold text-white shadow-sm`}>
+        {n}
+      </span>
+      <h3 className="mt-3 text-[13.5px] font-semibold text-ink">{t}</h3>
       <p className="mt-1 text-[12px] leading-relaxed text-muted">{d}</p>
     </div>
   );
 }
 
-function GlossItem({ k, v }: { k: string; v: string }) {
+function GlossItem({ k, v, c }: { k: string; v: string; c: string }) {
   return (
     <div className="flex gap-2">
-      <dt className="shrink-0 font-semibold text-ink">{k}:</dt>
-      <dd className="text-muted">{v}</dd>
+      <span className="mt-[5px] size-2.5 shrink-0 rounded-full" style={{ background: c }} />
+      <span>
+        <dt className="inline font-semibold text-ink">{k}:</dt>{" "}
+        <dd className="inline text-muted">{v}</dd>
+      </span>
     </div>
   );
 }
