@@ -25,6 +25,53 @@ const item: Variants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } },
 };
 
+// Turns the lifecycle stage + verdict into a plain "should I actually try this?"
+// answer. Key point: Saturated ≠ "no" — it means proven demand, just crowded.
+type TryTone = "go" | "watch" | "avoid";
+function getTryGuidance(d: DemandResult): { tone: TryTone; label: string; why: string } {
+  const stage = (d.lifecycle_stage || "").toLowerCase();
+  const yoy = typeof d.yoy_growth_pct === "number" ? d.yoy_growth_pct : null;
+  const rising = yoy !== null && yoy > 2;
+  const falling = yoy !== null && yoy < -5;
+
+  if (stage === "emerging") {
+    return rising
+      ? { tone: "go", label: "Worth a small test", why: "Early market — low competition and interest is climbing. Good time to test with a small stock before others pile in." }
+      : { tone: "watch", label: "Test carefully", why: "Demand is still unproven at this early stage. Start with a tiny order to see if real buyers show up before you commit." };
+  }
+  if (stage === "growing") {
+    return { tone: "go", label: "Good time to enter", why: "This is the sweet spot — demand is rising and competition is still moderate. Entering now rides the growth instead of fighting a crowded market." };
+  }
+  if (stage === "peaking") {
+    return { tone: rising ? "go" : "watch", label: rising ? "Move fast" : "Enter with an angle", why: "Demand is hot right now but the market is filling up quickly. You can sell well — move fast and differentiate (bundle, price, better listings) before it crowds out." };
+  }
+  if (stage === "declining") {
+    return falling
+      ? { tone: "avoid", label: "Better to skip", why: "Interest is clearly fading year over year. People still buy, but the trend is downward — enter only if you have a strong unique angle, otherwise look at a rising niche." }
+      : { tone: "watch", label: "Only with an angle", why: "The niche is cooling. There's still demand, but you'd be entering a shrinking market — worth it only with a clear differentiator." };
+  }
+  if (stage === "saturated") {
+    return {
+      tone: "watch",
+      label: "Yes — but you must stand out",
+      why: "Saturated does NOT mean don't try. It means demand is proven and people are actively buying — that's a good sign. The catch is competition is high, so you only win with an edge: better price, a bundle, a specific audience, or stronger branding. Generic listings get buried; a differentiated one still sells.",
+    };
+  }
+  // Fallback: lean on the overall verdict.
+  const byVerdict: Record<string, { tone: TryTone; label: string; why: string }> = {
+    GO: { tone: "go", label: "Worth trying", why: "Signals are strong overall — demand is healthy enough to justify entering." },
+    WATCH: { tone: "watch", label: "Test small first", why: "Mixed signals — worth a small, low-risk test before committing real budget." },
+    AVOID: { tone: "avoid", label: "Better to hold off", why: "Signals are weak or fading — your money is likely better spent on a rising niche." },
+  };
+  return byVerdict[d.verdict] ?? byVerdict.WATCH;
+}
+
+const tryToneCls: Record<TryTone, string> = {
+  go: "bg-go/10 text-go",
+  watch: "bg-[#fbf0d9] text-[#c9820a]",
+  avoid: "bg-avoid/10 text-avoid",
+};
+
 export function DemandResearch({
   onApi,
   seed,
@@ -482,6 +529,19 @@ function Report({
             </div>
           ))}
         </div>
+        {(() => {
+          const g = getTryGuidance(d);
+          return (
+            <div className="mt-4 rounded-xl border border-line bg-surface-2/50 p-3.5">
+              <div className="flex items-center gap-2">
+                <Target className="size-3.5 text-muted" />
+                <span className="text-[11.5px] font-semibold uppercase tracking-wide text-muted">Should you try it?</span>
+                <span className={`ml-auto rounded-full px-2.5 py-0.5 text-[11px] font-bold ${tryToneCls[g.tone]}`}>{g.label}</span>
+              </div>
+              <p className="mt-2 text-[12.5px]/[1.55] text-muted">{g.why}</p>
+            </div>
+          );
+        })()}
       </motion.div>
 
       {/* confidence */}
