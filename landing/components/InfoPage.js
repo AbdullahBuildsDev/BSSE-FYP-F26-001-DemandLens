@@ -6,7 +6,7 @@ import SpotCard from "./SpotCard";
 import ContactForm from "./ContactForm";
 import Icon from "./Icon";
 
-export default function InfoPage({ badge, title, intro, bullets, sections = [], cards, cardsTitle, cta, form }) {
+export default function InfoPage({ badge, title, intro, bullets, sections = [], cards, cardsTitle, cta, form, preview, previewLabel = "app.demandlens.com", previewCaption }) {
   return (
     <>
       <Navbar />
@@ -24,6 +24,19 @@ export default function InfoPage({ badge, title, intro, bullets, sections = [], 
             )}
           </div>
         </section>
+        {preview && (
+          <section className="relative z-10 mx-auto -mt-4 max-w-5xl px-5 pb-6">
+            <div aria-hidden className="pointer-events-none absolute inset-x-[-6%] bottom-0 top-[10%] -z-10 overflow-hidden"><div className="aurora absolute inset-0" /></div>
+            <div className="rise-in relative overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-brand/25">
+              <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+                <span className="h-2.5 w-2.5 rounded-full bg-red-400/70" /><span className="h-2.5 w-2.5 rounded-full bg-yellow-400/70" /><span className="h-2.5 w-2.5 rounded-full bg-green-400/70" />
+                <span className="ml-3 rounded bg-white/5 px-3 py-1 text-xs text-muted">{previewLabel}</span>
+              </div>
+              {preview}
+            </div>
+            {previewCaption && <p className="mt-3 text-center text-sm text-zinc-400">{previewCaption}</p>}
+          </section>
+        )}
         <section className="mx-auto max-w-5xl space-y-16 px-5 pb-24">
           {bullets && (
             <Reveal>

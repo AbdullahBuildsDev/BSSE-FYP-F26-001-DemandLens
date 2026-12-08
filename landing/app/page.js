@@ -4,23 +4,23 @@ import Footer from "@/components/Footer";
 import Reveal from "@/components/Reveal";
 import Counter from "@/components/Counter";
 import SpotCard from "@/components/SpotCard";
-import HeroDashboard from "@/components/HeroDashboard";
+import HeroScience from "@/components/HeroScience";
 import CaseStudy from "@/components/CaseStudy";
 import Icon from "@/components/Icon";
 import Pipeline from "@/components/Pipeline";
 
 const services = [
-  ["📈", "Demand Research", "Enter any product → a GO / WATCH / AVOID verdict with demand score, trend and evidence.", "live", "demand-research"],
-  ["🧾", "Store Audit", "Connect Shopify / eBay → see bestsellers, dead stock, pricing & SEO issues instantly.", "live", "store-audit"],
-  ["🔥", "Trending", "See which niches are rising right now, ranked by real year-over-year interest growth — before they saturate.", "live", "trending"],
-  ["🚚", "Sourcing Intelligence", "Niche → top products → price-compare across AliExpress, Walmart & more → best margin.", "soon", "sourcing"],
-  ["🛠️", "Product Improvement", "Compare your product against market standards and get clear improvement recommendations.", "soon", "product-improvement"],
-  ["🤖", "3 AI modules inside", "Demand Radar (LLM), Lifecycle Classifier (ML, 92%), Niche Recommender (embeddings).", "info", "ai-modules"],
+  ["📈", "Demand Research", "Validate any product before you buy stock. Enter a product or niche and get a GO / WATCH / AVOID verdict with a 0–100 demand score, a 12-month trend and linked evidence.", "live", "demand-research"],
+  ["🧾", "Store Audit", "Connect Shopify, eBay or Walmart for a full store health check — bestsellers, dead stock, pricing gaps and on-page SEO issues surfaced in seconds.", "live", "store-audit"],
+  ["🔥", "Trending", "Spot rising niches and winning products early, ranked by real year-over-year interest growth — enter the trend before it saturates.", "live", "trending"],
+  ["🚚", "Sourcing Intelligence", "Go from niche to margin: find the top products and price-compare across AliExpress, Walmart and more to lock in the best profit.", "soon", "sourcing"],
+  ["🛠️", "Product Improvement", "Benchmark your product against market standards and real buyer feedback, then get clear, prioritized recommendations to improve it.", "soon", "product-improvement"],
+  ["🤖", "3 AI modules inside", "Demand Radar (LLM) reads the signals, the Lifecycle Classifier (ML, 92%) flags saturation, and the Niche Recommender (embeddings) finds what to sell next.", "info", "ai-modules"],
 ];
 const steps = [
-  ["Enter or connect", "Type a product/niche, or connect your Shopify / eBay store in one click."],
-  ["We read the signals", "Search demand, trends, competitor ads and buyer conversations — aggregated & scored."],
-  ["Get a verdict + evidence", "A clear GO / WATCH / AVOID with the proof behind it — before you spend."],
+  ["Enter or connect", "Type any product or niche, or connect your Shopify, eBay or Walmart store in one click — no spreadsheets, no setup."],
+  ["We read the signals", "DemandLens aggregates search demand, year-over-year trends, competitor ads and buyer conversations, then scores them into one demand index."],
+  ["Get a verdict + evidence", "A clear GO / WATCH / AVOID with a demand score, lifecycle stage and every source linked — so you can verify before you spend."],
 ];
 const why = [
   ["🎯", "Validation-first", "Check your own product, don't just scroll endless lists."],
@@ -71,12 +71,17 @@ export default function Home() {
           <div aria-hidden className="pointer-events-none absolute inset-x-[-6%] bottom-[-14%] top-[18%] -z-10 overflow-hidden">
             <div className="aurora absolute inset-0" />
           </div>
+          <div className="mb-5 text-center">
+            <p className="text-sm font-medium text-brand">See the science, live</p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">Watch a real product run through the engine</h2>
+            <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-400">One product in, four real signal sources read, three AI modules scoring — a GO / WATCH / AVOID verdict out, with the evidence attached.</p>
+          </div>
           <div className="rise-in relative overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl shadow-brand/25">
             <div className="flex items-center gap-2 border-b border-line px-4 py-3">
               <span className="h-2.5 w-2.5 rounded-full bg-red-400/70" /><span className="h-2.5 w-2.5 rounded-full bg-yellow-400/70" /><span className="h-2.5 w-2.5 rounded-full bg-green-400/70" />
-              <span className="ml-3 rounded bg-white/5 px-3 py-1 text-xs text-muted">app.demandlens.com</span>
+              <span className="ml-3 rounded bg-white/5 px-3 py-1 text-xs text-muted">app.demandlens.com/engine</span>
             </div>
-            <HeroDashboard />
+            <HeroScience />
           </div>
           <div className="mt-10 grid gap-4 text-center sm:grid-cols-3">
             <div><p className="text-3xl font-semibold">GO · WATCH · AVOID</p><p className="mt-1 text-sm text-zinc-400">clear verdicts</p></div>
@@ -102,7 +107,7 @@ export default function Home() {
           <Reveal>
             <p className="text-sm font-medium text-brand">One platform · 5 services</p>
             <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight md:text-5xl">Everything a seller needs — before they spend</h2>
-            <p className="mt-4 max-w-2xl text-zinc-400">Connect your store or enter a product. DemandLens answers every question in the seller&apos;s journey.</p>
+            <p className="mt-4 max-w-2xl text-zinc-400">From product demand validation to Shopify store audits and trending niche research, DemandLens answers every question in the ecommerce seller&apos;s journey — backed by real, verifiable evidence.</p>
           </Reveal>
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {services.map(([icon, t, d, s, slug], i) => (
@@ -128,7 +133,7 @@ export default function Home() {
             <Reveal>
               <p className="text-sm font-medium text-brand">How it works</p>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight md:text-5xl">From guess to decision in seconds</h2>
-              <p className="mt-4 max-w-2xl text-zinc-400">No spreadsheets, no guesswork. Real signals → a clear verdict.</p>
+              <p className="mt-4 max-w-2xl text-zinc-400">No guesswork and no spreadsheets. Real public-interest signals go in, three AI modules do the science, and a clear, evidence-backed verdict comes out.</p>
             </Reveal>
             <Reveal className="mt-12"><Pipeline /></Reveal>
             <div className="mt-6 grid gap-4 md:grid-cols-3">
