@@ -4,6 +4,7 @@ import Footer from "./Footer";
 import Reveal from "./Reveal";
 import SpotCard from "./SpotCard";
 import ContactForm from "./ContactForm";
+import Icon from "./Icon";
 
 export default function InfoPage({ badge, title, intro, bullets, sections = [], cards, cardsTitle, cta, form }) {
   return (
@@ -43,7 +44,7 @@ export default function InfoPage({ badge, title, intro, bullets, sections = [], 
                   const inner = (
                     <SpotCard className="h-full p-6">
                       <div className="flex items-center justify-between">
-                        <span className="grid h-11 w-11 place-items-center rounded-lg bg-brand/15 text-2xl transition group-hover:scale-110">{c.icon}</span>
+                        <span className="grid h-11 w-11 place-items-center rounded-lg bg-brand/15 text-brand transition group-hover:scale-110"><Icon e={c.icon} /></span>
                         {(c.badge || c.status) && <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] text-zinc-300">{c.badge || c.status}</span>}
                       </div>
                       <h3 className="mt-5 text-lg font-medium">{c.title}</h3>

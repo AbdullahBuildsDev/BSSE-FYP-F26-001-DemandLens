@@ -6,11 +6,12 @@ import Counter from "@/components/Counter";
 import SpotCard from "@/components/SpotCard";
 import HeroDashboard from "@/components/HeroDashboard";
 import CaseStudy from "@/components/CaseStudy";
+import Icon from "@/components/Icon";
 
 const services = [
   ["📈", "Demand Research", "Enter any product → a GO / WATCH / AVOID verdict with demand score, trend and evidence.", "live", "demand-research"],
   ["🧾", "Store Audit", "Connect Shopify / eBay → see bestsellers, dead stock, pricing & SEO issues instantly.", "live", "store-audit"],
-  ["🔥", "Trending", "Browse what's rising right now across marketplaces and social — before it saturates.", "soon", "trending"],
+  ["🔥", "Trending", "See which niches are rising right now, ranked by real year-over-year interest growth — before they saturate.", "live", "trending"],
   ["🚚", "Sourcing Intelligence", "Niche → top products → price-compare across AliExpress, Walmart & more → best margin.", "soon", "sourcing"],
   ["🛠️", "Product Improvement", "Compare your product against market standards and get clear improvement recommendations.", "soon", "product-improvement"],
   ["🤖", "3 AI modules inside", "Demand Radar (LLM), Lifecycle Classifier (ML, 92%), Niche Recommender (embeddings).", "info", "ai-modules"],
@@ -31,7 +32,7 @@ const faqs = [
   ["Who is it for?", "Online sellers on Shopify, eBay, Walmart and similar marketplaces who want to check demand before spending money on stock or ads."],
   ["How is it different from product-list tools?", "Other tools help you browse winners. DemandLens validates your own choice, and every verdict links to its source."],
   ["Do I need a credit card to start?", "No. You can start free without a credit card."],
-  ["Which services are available now?", "Demand Research and Store Audit are live. Trending, Sourcing and Product Improvement are coming soon."],
+  ["Which services are available now?", "Demand Research, Store Audit and Trending are live. Sourcing and Product Improvement are coming soon."],
 ];
 const strip = ["Search demand", "Trends", "Competitor ads", "Buyer conversations", "Shopify", "eBay", "Walmart", "AliExpress"];
 
@@ -107,7 +108,7 @@ export default function Home() {
               <Reveal key={t} delay={i * 80}>
                 <SpotCard className="h-full p-6">
                   <div className="flex items-center justify-between">
-                    <span className="grid h-11 w-11 place-items-center rounded-lg bg-brand/15 text-2xl transition group-hover:scale-110 group-hover:bg-brand/25">{icon}</span>
+                    <span className="grid h-11 w-11 place-items-center rounded-lg bg-brand/15 text-brand transition group-hover:scale-110 group-hover:bg-brand/25"><Icon e={icon} /></span>
                     {s === "soon" && <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] text-zinc-300">soon</span>}
                     {s === "live" && <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] text-emerald-400">live</span>}
                   </div>

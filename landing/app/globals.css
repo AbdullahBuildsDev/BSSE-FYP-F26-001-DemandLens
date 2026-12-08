@@ -105,9 +105,10 @@ body {
 /* ---------- giant "DemandLens" wordmark at the page bottom (WeeOutsource-style) ---------- */
 .brand-watermark {
   font-weight: 800;
-  font-size: clamp(3.5rem, 19vw, 17rem);
-  line-height: .78;
-  letter-spacing: -0.045em;
+  /* sized so the full word fits the viewport width at every size */
+  font-size: clamp(2rem, 14vw, 12rem);
+  line-height: .9;
+  letter-spacing: -0.04em;
   white-space: nowrap;
   background: linear-gradient(180deg, #a98bff 0%, #7c5cff 42%, #4c2fb3 72%, rgba(76, 47, 179, 0) 100%);
   -webkit-background-clip: text;

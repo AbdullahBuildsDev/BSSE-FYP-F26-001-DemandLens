@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Logo from "./Logo";
+import Icon from "./Icon";
 import { menus } from "@/lib/content";
 
 const keys = ["services", "how", "why"];
@@ -63,7 +64,7 @@ export default function Navbar() {
             <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
               {m.items.map((it) => (
                 <Link key={it.title} href={it.href} onClick={close} className="group flex gap-4 rounded-lg p-3 transition hover:bg-white/5">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand/15 text-xl transition group-hover:scale-110 group-hover:bg-brand/25">{it.icon}</span>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand/15 text-brand transition group-hover:scale-110 group-hover:bg-brand/25"><Icon e={it.icon} className="h-5 w-5" /></span>
                   <div>
                     <p className="flex items-center gap-2 text-sm font-medium transition group-hover:text-brand">
                       {it.title}{it.status === "Coming soon" && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-normal text-zinc-300">soon</span>}
@@ -89,7 +90,7 @@ export default function Navbar() {
                 <div className="pb-3">
                   {menus[k].items.map((it) => (
                     <Link key={it.title} href={it.href} onClick={close} className="flex items-center gap-3 rounded-md px-2 py-2.5 text-sm text-zinc-300 hover:bg-white/5">
-                      <span className="text-lg">{it.icon}</span>{it.title}
+                      <span className="text-brand"><Icon e={it.icon} className="h-5 w-5" /></span>{it.title}
                     </Link>
                   ))}
                 </div>
